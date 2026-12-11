@@ -144,7 +144,7 @@ jobs:
 
       - name: Upload native terminal screens and logs
         if: always() && runner.os == 'Linux' && matrix.python-version == '3.13'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-terminal
           path: .artifacts/terminal/
@@ -194,7 +194,7 @@ jobs:
           args: --out dist
           rust-toolchain: stable
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pypi_files_${{ matrix.package }}_sdist
           path: packages/${{ matrix.package }}/dist
@@ -289,7 +289,7 @@ jobs:
         shell: bash
         working-directory: packages/${{ matrix.package }}
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pypi_files_${{ matrix.package }}_${{ matrix.platform.os }}_${{ matrix.platform.target }}_${{ matrix.platform.manylinux || 'native' }}
           path: packages/${{ matrix.package }}/dist
@@ -373,7 +373,7 @@ jobs:
 
       - run: uvx twine check --strict packages/xnano-core/dist/*
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pypi_files_xnano-core_pyemscripten
           path: packages/xnano-core/dist
@@ -430,7 +430,7 @@ jobs:
 
       - run: uvx twine check --strict dist/*
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pypi_files_xnano
           path: dist
