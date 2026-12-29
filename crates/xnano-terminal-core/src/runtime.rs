@@ -272,6 +272,41 @@ impl PyFrameMetrics {
     }
 }
 
+#[pyclass(name = "CapturedPiece", module = "xnano_core._xnano_core", frozen)]
+pub struct PyCapturedPiece {
+    stream: &'static str,
+    text: String,
+}
+
+#[pymethods]
+impl PyCapturedPiece {
+    fn __richcmp__(
+        slf: &Bound<'_, Self>,
+        other: &Bound<'_, PyAny>,
+        operation: pyo3::basic::CompareOp,
+    ) -> PyResult<Py<PyAny>> {
+        crate::reprs::compare_by_properties(slf.as_any(), other, operation)
+    }
+
+    fn __hash__(slf: &Bound<'_, Self>) -> PyResult<isize> {
+        crate::reprs::hash_by_properties(slf.as_any())
+    }
+
+    fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
+        crate::reprs::described(slf.as_any(), &["stream", "text"])
+    }
+
+    #[getter]
+    fn stream(&self) -> &'static str {
+        self.stream
+    }
+
+    #[getter]
+    fn text(&self) -> &str {
+        &self.text
+    }
+}
+
 #[pyclass(name = "FrameSnapshot", module = "xnano_core._xnano_core", frozen)]
 pub struct PyFrameSnapshot {
     grid: Arc<Grid>,
@@ -2293,6 +2328,27 @@ impl PyRuntime {
         String::new()
     }
 
+    /// The same text in the order it was received, each piece with its stream.
+    fn take_captured_pieces(&self) -> Vec<PyCapturedPiece> {
+        #[cfg(feature = "terminal")]
+        if let Some(session) = self.session.borrow().as_ref() {
+            use xnano_terminal_runtime::output_capture::Stream;
+
+            return session
+                .take_captured_pieces()
+                .into_iter()
+                .map(|piece| PyCapturedPiece {
+                    stream: match piece.stream {
+                        Stream::Output => "stdout",
+                        Stream::Error => "stderr",
+                    },
+                    text: piece.text,
+                })
+                .collect();
+        }
+        Vec::new()
+    }
+
     fn snapshot(&self) -> PyFrameSnapshot {
         let size = self.shared.device_size();
         let grid = self.last_frame.borrow().clone().unwrap_or_else(|| {
@@ -2643,7 +2699,8 @@ impl PyRuntime {
         #[cfg(feature = "terminal")]
         if self.config.backend == Backend::Terminal {
             use xnano_terminal_runtime::terminal::{
-                KeyboardMode, MouseCapture, SessionOptions, TerminalSession,
+                KeyboardMode, MouseCapture, SessionOptions, TerminalSession, abandon_session,
+                is_interrupt_chord,
             };
             let options = self.config.options.clone().map_or_else(
                 || PyTerminalOptions::new(None, true, true, true, 250, true, false),
@@ -2680,8 +2737,22 @@ impl PyRuntime {
                 should_capture_output: options.should_capture_output,
             };
             let shared = Arc::clone(&self.shared);
+            // When the Ctrl-C that nothing has processed yet was pressed.
+            let unanswered_interrupt = Mutex::new(std::time::Instant::now());
             let sink: xnano_terminal_runtime::terminal::EventSink =
                 Arc::new(move |mut event: Event| {
+                    // In raw mode Ctrl-C is a key, so a program stuck in a loop never sees it.
+                    // Pressing it again after a second ends the program instead.
+                    if is_interrupt_chord(&event)
+                        && event.key().is_some_and(|key| key.kind == KeyKind::Press)
+                    {
+                        let mut pressed = lock(&unanswered_interrupt);
+                        if !shared.queue.has_waiting_event(is_interrupt_chord) {
+                            *pressed = std::time::Instant::now();
+                        } else if pressed.elapsed() >= Duration::from_secs(1) {
+                            abandon_session(130);
+                        }
+                    }
                     event.timestamp_seconds = shared.clock.elapsed_seconds();
                     shared.queue.push_event(event);
                 });
@@ -3272,6 +3343,7 @@ fn flush_python_streams(py: Python<'_>) {
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyStepResult>()?;
     m.add_class::<PyFrameMetrics>()?;
+    m.add_class::<PyCapturedPiece>()?;
     m.add_class::<PyFrameSnapshot>()?;
     m.add_class::<PyEventStream>()?;
     m.add_class::<PyWaker>()?;

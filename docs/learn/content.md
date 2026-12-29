@@ -378,6 +378,38 @@ You can write more than text:
 The [`Screen.write`][xnano.devices.Screen.write] reference gives all the
 keywords.
 
+## Show what the program prints
+
+While a terminal is open, text from `print()`, `logging` and warnings cannot
+reach the screen and break the frame. xnano holds it back, and prints it when
+the terminal closes.
+
+To show the text while the program runs, take it. Each piece has its `text`, and
+the `stream` it came from: `'stdout'` for `print()`, and `'stderr'` for errors,
+warnings and the default output of `logging`.
+
+```python
+import logging
+
+import xnano
+
+with xnano.open() as terminal:
+    printed = terminal.write('', x=0, y=0)
+    errors = terminal.write('', x=0, y=8, foreground='red')
+
+    @terminal.hook(on='tick', every=0.1)
+    def show_output(context: xnano.Context) -> None:
+        for piece in terminal.screen.output.take_captured_pieces():
+            placement = errors if piece.stream == 'stderr' else printed
+            placement.text += piece.text
+
+    print('ready')
+    logging.warning('the disk is almost full')
+    terminal.run(stop_on='q')
+```
+
+Text that you take is not printed again when the terminal closes.
+
 ## Put content next to other content
 
 `right_edge` is the first column after a placement, and `bottom_edge` is the

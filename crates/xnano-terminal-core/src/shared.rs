@@ -92,6 +92,12 @@ impl EventQueue {
         self.notify();
     }
 
+    /// Whether an event that `is_wanted` accepts is still waiting to be processed.
+    #[cfg(feature = "terminal")]
+    pub fn has_waiting_event(&self, is_wanted: impl Fn(&Event) -> bool) -> bool {
+        lock(&self.state).events.iter().any(is_wanted)
+    }
+
     pub fn push_call(&self, call: QueuedCall) {
         lock(&self.state).calls.push_back(call);
         self.notify();

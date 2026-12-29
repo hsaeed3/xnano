@@ -10,14 +10,19 @@ what a user would see.
 
 from __future__ import annotations
 
+import os
 import re
+import signal
 import sys
+import time
 
 import pytest
 
 pytest.importorskip('pyte')
 if sys.platform == 'win32':
     pytest.skip('needs a pseudo-terminal', allow_module_level=True)
+import termios  # noqa: E402
+
 from emulator import Screen  # noqa: E402
 
 pytestmark = pytest.mark.skipif(sys.platform == 'win32', reason='needs a pseudo-terminal')
@@ -1041,6 +1046,129 @@ with xnano.open(height=2) as terminal:
         assert 'PRINTED WHILE LIVE' not in screen.text
         assert screen.finish() == 0
         assert 'PRINTED WHILE LIVE' in screen.text
+
+    def test_printed_text_and_errors_can_be_shown_apart(self, run):
+        screen = run(
+            """
+import logging
+with xnano.open() as terminal:
+    printed = terminal.write('', x=0, y=0)
+    errors = terminal.write('', x=0, y=8, foreground='red')
+
+    @terminal.hook(on='tick', every=0.05)
+    def show(context):
+        for piece in terminal.screen.output.take_captured_pieces():
+            placement = errors if piece.stream == 'stderr' else printed
+            placement.text += piece.text
+
+    print('from print')
+    logging.warning('from logging')
+    terminal.run(stop_on='q')
+"""
+        )
+        assert screen.wait_for('from print')
+        assert screen.wait_for('from logging')
+        column, row = screen.find('from print')
+        assert (row, screen.cell(column, row).fg) == (0, 'default')
+        column, row = screen.find('from logging')
+        assert row == 8
+        assert screen.cell(column, row).fg != 'default'
+        screen.press('q')
+        assert screen.finish() == 0
+        assert screen.text == '', 'text that was taken is not printed again'
+
+
+class TestEnding:
+    """However a program ends, the terminal is given back and held text is printed."""
+
+    STUCK = """
+import os
+{before}
+with xnano.open({settings}) as terminal:
+    terminal.write('DRAWN')
+    os.write(1, b'HELD OUTPUT\\n')
+    os.write(2, b'HELD ERROR\\n')
+
+    @terminal.hook(on='key', keys='a')
+    def stuck(context):
+        os.write(1, b'STUCK NOW\\n')
+        while True:
+            pass
+
+    terminal.run()
+"""
+
+    @staticmethod
+    def assert_restored(screen: Screen, modes: list[object]) -> None:
+        assert not screen.is_alternate
+        assert screen.cursor[2], 'the cursor is visible'
+        assert termios.tcgetattr(screen.master) == modes
+        assert 'HELD OUTPUT' in screen.text
+        assert 'HELD ERROR' in screen.text
+
+    @pytest.mark.parametrize('settings', ['', 'height=3'])
+    def test_ctrl_c_ends_a_program_whose_hook_never_returns(self, run, settings):
+        body = self.STUCK.format(before="print('SHELL', flush=True)", settings=settings)
+        screen = run(body)
+        modes = termios.tcgetattr(screen.master)
+        assert screen.wait_for('DRAWN')
+        screen.press('a')
+        screen.settle(0.3)
+        screen.press('ctrl+c')
+        # Impatient presses are not a request to end the program at once.
+        screen.press('ctrl+c')
+        screen.settle(1.2)
+        assert screen.process.poll() is None
+        screen.press('ctrl+c')
+        assert screen.finish(timeout=5) == 130
+        self.assert_restored(screen, modes)
+        assert 'SHELL' in screen.text
+        assert 'STUCK NOW' in screen.text
+
+    def test_a_second_signal_ends_a_program_that_ignores_the_first(self, run):
+        screen = run(self.STUCK.format(before='', settings=''))
+        modes = termios.tcgetattr(screen.master)
+        assert screen.wait_for('DRAWN')
+        screen.press('a')
+        screen.settle(0.3)
+        for _ in range(2):
+            os.kill(screen.process.pid, signal.SIGTERM)
+            screen.settle(0.3)
+        assert screen.finish(timeout=5) == 128 + signal.SIGTERM
+        self.assert_restored(screen, modes)
+
+    def test_a_child_process_that_keeps_printing_does_not_hold_the_program(self, run):
+        screen = run(
+            """
+import os, subprocess
+with xnano.open() as terminal:
+    terminal.write('DRAWN')
+    command = 'while :; do echo child; sleep 0.001; done'
+    subprocess.Popen(['sh', '-c', command])
+    time.sleep(0.3)
+    os.write(1, b'HELD OUTPUT\\n')
+"""
+        )
+        modes = termios.tcgetattr(screen.master)
+        assert screen.finish(timeout=5) == 0
+        assert not screen.is_alternate
+        assert termios.tcgetattr(screen.master) == modes
+        assert screen.raw.count(b'HELD OUTPUT') == 1
+
+    def test_no_text_is_lost_on_a_full_terminal_that_does_not_block(self, run):
+        screen = run(
+            """
+import os
+with xnano.open() as terminal:
+    terminal.write('DRAWN')
+    os.set_blocking(0, False)
+    for number in range(5000):
+        os.write(1, b'line %05d\\n' % number)
+"""
+        )
+        time.sleep(1.5)  # nobody reads, so the terminal fills up
+        assert screen.finish() == 0
+        assert screen.raw.count(b'line ') == 5000
 
 
 class TestCaptureStatus:

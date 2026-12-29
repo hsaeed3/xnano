@@ -114,6 +114,9 @@ from ._core_types import (
     Orientation as Orientation,
 )
 from ._core_types import (
+    OutputStream as OutputStream,
+)
+from ._core_types import (
     PasteMode as PasteMode,
 )
 from ._core_types import (
@@ -2517,7 +2520,8 @@ class TerminalOptions:
         should_capture_output: Whether text written to standard output and standard error
             while the session is open is held back instead of reaching the screen. It is
             printed to the stream it was written to when the runtime closes, or read earlier
-            with [`Runtime.take_captured_output`][xnano_core._xnano_core.Runtime.take_captured_output].
+            with [`Runtime.take_captured_output`][xnano_core._xnano_core.Runtime.take_captured_output]
+            or [`Runtime.take_captured_pieces`][xnano_core._xnano_core.Runtime.take_captured_pieces].
             Captured on Unix only.
 
     Attributes:
@@ -8801,6 +8805,9 @@ class Runtime:
         printed to the stream it was written to when the runtime closes. Text from one stream
         keeps its order; text from the two streams is joined in the order it was read.
 
+        To write text back to the stream it came from, use
+        [`take_captured_pieces`][xnano_core._xnano_core.Runtime.take_captured_pieces].
+
         Returns an empty string for an offscreen runtime, for a live runtime created with
         ``should_capture_output=False`` and on Windows.
 
@@ -8808,6 +8815,41 @@ class Runtime:
             ```python
             with Runtime.offscreen(width=10, height=2) as runtime:
                 assert runtime.take_captured_output() == ''
+            ```
+        """
+
+    def take_captured_pieces(self) -> list[CapturedPiece]:
+        """
+        Return the text printed during a live session, each piece with its stream.
+
+        Use this instead of
+        [`take_captured_output`][xnano_core._xnano_core.Runtime.take_captured_output] when
+        standard output and standard error must stay apart, for example to write each piece
+        back to its own stream after the runtime closes.
+
+        Pieces are in the order the runtime received them, across both streams. The streams
+        are read separately, so text written to both at almost the same time can arrive in
+        either order. A piece can end in the middle of a line, and the next piece of that
+        stream continues it. A character is never split: one that has not fully arrived is
+        returned by a later call. Bytes that are not UTF-8 text become ``U+FFFD``.
+
+        Both methods take from the same text, so each part of it is returned once. Text that
+        is never taken is printed to the stream it was written to when the runtime closes.
+
+        Returns:
+            The pieces that arrived since the last call. The list is empty for an offscreen
+            runtime, for a live runtime created with ``should_capture_output=False`` and on
+            Windows.
+
+        Examples:
+            ```python
+            import sys
+
+            with Runtime.offscreen(width=10, height=2) as runtime:
+                pieces = runtime.take_captured_pieces()
+            for piece in pieces:
+                stream = sys.stdout if piece.stream == 'stdout' else sys.stderr
+                stream.write(piece.text)
             ```
         """
 
@@ -8918,6 +8960,35 @@ class FrameMetrics:
     @property
     def average_frame_microseconds(self) -> int:
         """The mean frame time, in microseconds."""
+
+class CapturedPiece:
+    """
+    Text printed during a live session, and the stream it was written to.
+
+    Get pieces from
+    [`Runtime.take_captured_pieces`][xnano_core._xnano_core.Runtime.take_captured_pieces].
+
+    Attributes:
+        stream: The stream the text was written to: ``'stdout'`` or ``'stderr'``.
+        text: The text as it was written, with its line endings.
+
+    Examples:
+        ```python
+        def show_errors(pieces: list[CapturedPiece]) -> str:
+            return ''.join(piece.text for piece in pieces if piece.stream == 'stderr')
+
+        with Runtime.offscreen(width=10, height=2) as runtime:
+            assert show_errors(runtime.take_captured_pieces()) == ''
+        ```
+    """
+
+    @property
+    def stream(self) -> OutputStream:
+        """The stream the text was written to: ``'stdout'`` or ``'stderr'``."""
+
+    @property
+    def text(self) -> str:
+        """The text as it was written, with its line endings."""
 
 class FrameSnapshot:
     """

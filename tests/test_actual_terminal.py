@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import pathlib
 import re
+import time
 from collections.abc import Iterator
 from typing import cast
 
@@ -159,3 +160,77 @@ def test_keyboard_and_bracketed_paste_use_the_native_terminal_encoder(actual_ter
     actual_terminal.wait_for('PASTED clipboard content')
     actual_terminal.press('ctrl+c')
     assert actual_terminal.finish() == 0
+
+
+@pytest.mark.parametrize(
+    'actual_terminal',
+    [
+        """
+import logging
+with xnano.open() as terminal:
+    printed = terminal.write('', x=0, y=0)
+    errors = terminal.write('', x=0, y=12)
+    beat = terminal.write('', x=40, y=0)
+
+    @terminal.hook(on='frame')
+    def draw(context):
+        beat.text = f'FRAME {context.clock.elapsed_seconds:.2f}'
+        for piece in terminal.screen.output.take_captured_pieces():
+            placement = errors if piece.stream == 'stderr' else printed
+            placement.text += piece.text
+
+    @terminal.hook(on='key', keys='p')
+    def write(context):
+        for number in range(5):
+            print(f'printed {number}')
+            logging.warning('logged %d', number)
+
+    terminal.write('READY', x=0, y=20)
+    terminal.run(stop_on='q')
+print('RESTORED', flush=True)
+"""
+    ],
+    indirect=True,
+)
+def test_both_streams_are_shown_apart_while_frames_are_drawn(actual_terminal):
+    actual_terminal.wait_for('READY')
+    actual_terminal.press('p')
+    actual_terminal.wait_for('logged 4')
+    actual_terminal.wait_for('printed 4')
+    rows = [line[:40].rstrip() for line in actual_terminal.text().splitlines()]
+    assert rows[:5] == [f'printed {number}' for number in range(5)]
+    assert rows[12:17] == [f'WARNING:root:logged {number}' for number in range(5)]
+    assert set(rows[5:12]) == {''}
+    actual_terminal.press('q')
+    assert actual_terminal.finish() == 0
+    actual_terminal.wait_for('RESTORED')
+    assert 'logged' not in actual_terminal.text()
+
+
+@pytest.mark.parametrize(
+    'actual_terminal',
+    [
+        """
+with xnano.open() as terminal:
+    terminal.write('READY')
+    print('HELD OUTPUT', flush=True)
+
+    @terminal.hook(on='key', keys='a')
+    def stuck(context):
+        while True:
+            pass
+
+    terminal.run()
+"""
+    ],
+    indirect=True,
+)
+def test_ctrl_c_gives_the_terminal_back_from_a_hook_that_never_returns(actual_terminal):
+    actual_terminal.wait_for('READY')
+    actual_terminal.press('a')
+    actual_terminal.press('ctrl+c')
+    time.sleep(1.5)
+    actual_terminal.press('ctrl+c')
+    assert actual_terminal.finish() == 130
+    actual_terminal.wait_for('HELD OUTPUT')
+    assert 'READY' not in actual_terminal.text()

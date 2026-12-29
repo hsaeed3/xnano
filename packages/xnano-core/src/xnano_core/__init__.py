@@ -94,6 +94,9 @@ from xnano_core._xnano_core import (
     CanvasRectangle as CanvasRectangle,
 )
 from xnano_core._xnano_core import (
+    CapturedPiece as CapturedPiece,
+)
+from xnano_core._xnano_core import (
     Cell as Cell,
 )
 from xnano_core._xnano_core import (
@@ -748,6 +751,9 @@ from xnano_core._xnano_core._core_types import (
     Orientation as Orientation,
 )
 from xnano_core._xnano_core._core_types import (
+    OutputStream as OutputStream,
+)
+from xnano_core._xnano_core._core_types import (
     PasteMode as PasteMode,
 )
 from xnano_core._xnano_core._core_types import (
@@ -847,6 +853,7 @@ __all__ = [
     'CanvasRectangle',
     'CanvasShape',
     'CapabilityStatus',
+    'CapturedPiece',
     'Cell',
     'CellAnimationInfo',
     'CellFilter',
@@ -961,6 +968,7 @@ __all__ = [
     'Operation',
     'OperationChain',
     'Orientation',
+    'OutputStream',
     'Paragraph',
     'ParentExpressionScope',
     'ParentHeight',

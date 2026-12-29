@@ -142,6 +142,9 @@ Interpolation: TypeAlias = Literal[
 ]
 """How an effect eases between its start and end; ``'ease_in'`` is ``'quad_in'``."""
 
+OutputStream: TypeAlias = Literal['stdout', 'stderr']
+"""A stream a program prints to, named like its attribute of ``sys``."""
+
 KeyModifier: TypeAlias = Literal['control', 'shift', 'alt', 'super', 'meta', 'hyper']
 """A modifier key held during a key event."""
 
