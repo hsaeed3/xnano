@@ -62,6 +62,7 @@ class Screen:
         self.raw = b''
         self.master, slave = os.openpty()
         self._set_window_size(slave, rows, columns)
+        self.modes = termios.tcgetattr(slave)  # before the program changes them
         if command is None:
             assert body is not None, 'give the program as source text or as a command'
             script = 'import time\nimport xnano\n' + textwrap.dedent(body)

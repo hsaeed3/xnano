@@ -1088,6 +1088,7 @@ with xnano.open({settings}) as terminal:
     terminal.write('DRAWN')
     os.write(1, b'HELD OUTPUT\\n')
     os.write(2, b'HELD ERROR\\n')
+    print('NO NEWLINE', end='')
 
     @terminal.hook(on='key', keys='a')
     def stuck(context):
@@ -1099,18 +1100,18 @@ with xnano.open({settings}) as terminal:
 """
 
     @staticmethod
-    def assert_restored(screen: Screen, modes: list[object]) -> None:
+    def assert_restored(screen: Screen) -> None:
         assert not screen.is_alternate
         assert screen.cursor[2], 'the cursor is visible'
-        assert termios.tcgetattr(screen.master) == modes
+        assert termios.tcgetattr(screen.master) == screen.modes
         assert 'HELD OUTPUT' in screen.text
         assert 'HELD ERROR' in screen.text
+        assert 'NO NEWLINE' in screen.text, 'text Python still buffered is printed too'
 
     @pytest.mark.parametrize('settings', ['', 'height=3'])
     def test_ctrl_c_ends_a_program_whose_hook_never_returns(self, run, settings):
         body = self.STUCK.format(before="print('SHELL', flush=True)", settings=settings)
         screen = run(body)
-        modes = termios.tcgetattr(screen.master)
         assert screen.wait_for('DRAWN')
         screen.press('a')
         screen.settle(0.3)
@@ -1121,13 +1122,50 @@ with xnano.open({settings}) as terminal:
         assert screen.process.poll() is None
         screen.press('ctrl+c')
         assert screen.finish(timeout=5) == 130
-        self.assert_restored(screen, modes)
+        self.assert_restored(screen)
         assert 'SHELL' in screen.text
         assert 'STUCK NOW' in screen.text
 
+    def test_ctrl_c_ends_a_program_that_takes_it_and_never_returns(self, run):
+        screen = run(
+            """
+import os
+import xnano_core
+with xnano_core.Runtime.live() as runtime:
+    os.write(1, b'HELD OUTPUT\\n')
+    os.write(2, b'HELD ERROR\\n')
+    print('NO NEWLINE', end='')
+    while not runtime.step(timeout_milliseconds=20).events_processed:
+        pass
+    while True:
+        pass
+"""
+        )
+        screen.settle(1)
+        screen.press('ctrl+c')
+        screen.settle(1.2)
+        assert screen.process.poll() is None
+        screen.press('ctrl+c')
+        assert screen.finish(timeout=5) == 130
+        self.assert_restored(screen)
+
+    def test_a_program_that_answers_ctrl_c_is_never_ended_by_force(self, run):
+        screen = run(
+            """
+import xnano_core
+with xnano_core.Runtime.live() as runtime:
+    while True:
+        runtime.step(timeout_milliseconds=20)
+"""
+        )
+        screen.settle(1)
+        for _ in range(3):
+            screen.press('ctrl+c')
+            screen.settle(1.2)
+            assert screen.process.poll() is None
+
     def test_a_second_signal_ends_a_program_that_ignores_the_first(self, run):
         screen = run(self.STUCK.format(before='', settings=''))
-        modes = termios.tcgetattr(screen.master)
         assert screen.wait_for('DRAWN')
         screen.press('a')
         screen.settle(0.3)
@@ -1135,7 +1173,7 @@ with xnano.open({settings}) as terminal:
             os.kill(screen.process.pid, signal.SIGTERM)
             screen.settle(0.3)
         assert screen.finish(timeout=5) == 128 + signal.SIGTERM
-        self.assert_restored(screen, modes)
+        self.assert_restored(screen)
 
     def test_a_child_process_that_keeps_printing_does_not_hold_the_program(self, run):
         screen = run(
@@ -1149,10 +1187,9 @@ with xnano.open() as terminal:
     os.write(1, b'HELD OUTPUT\\n')
 """
         )
-        modes = termios.tcgetattr(screen.master)
         assert screen.finish(timeout=5) == 0
         assert not screen.is_alternate
-        assert termios.tcgetattr(screen.master) == modes
+        assert termios.tcgetattr(screen.master) == screen.modes
         assert screen.raw.count(b'HELD OUTPUT') == 1
 
     def test_no_text_is_lost_on_a_full_terminal_that_does_not_block(self, run):
@@ -1168,7 +1205,8 @@ with xnano.open() as terminal:
         )
         time.sleep(1.5)  # nobody reads, so the terminal fills up
         assert screen.finish() == 0
-        assert screen.raw.count(b'line ') == 5000
+        written = [int(number) for number in re.findall(rb'line (\d{5})', screen.raw)]
+        assert written == list(range(5000))
 
 
 class TestCaptureStatus:

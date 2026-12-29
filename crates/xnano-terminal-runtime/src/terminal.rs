@@ -412,11 +412,22 @@ pub fn emit_reset_sequences() {
 /// Whether the live session draws on the alternate screen.
 static IS_ON_ALTERNATE_SCREEN: AtomicBool = AtomicBool::new(false);
 
+static ABANDON_PREPARATION: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
+
+/// Set what runs before `abandon_session` ends the process, such as handing over text the
+/// program buffered. It must return soon even while the program is stuck.
+pub fn set_abandon_preparation(prepare: fn()) {
+    let _ = ABANDON_PREPARATION.set(prepare);
+}
+
 /// End the process while the program does not answer: put the terminal back, print the text
 /// that was held back and exit.
 ///
 /// The session belongs to a thread that is stuck, so nothing here waits for it.
 pub fn abandon_session(exit_code: i32) -> ! {
+    if let Some(prepare) = ABANDON_PREPARATION.get() {
+        prepare();
+    }
     let _ = disable_raw_mode();
     let mut output = terminal_output();
     if IS_ON_ALTERNATE_SCREEN.load(Ordering::SeqCst) {

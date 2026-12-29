@@ -410,6 +410,9 @@ with xnano.open() as terminal:
 
 Text that you take is not printed again when the terminal closes.
 
+On Windows, xnano does not hold text back, and `take_captured_pieces()` returns
+an empty list. Do not print there while a terminal is open.
+
 ## Put content next to other content
 
 `right_edge` is the first column after a placement, and `bottom_edge` is the

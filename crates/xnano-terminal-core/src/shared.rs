@@ -40,6 +40,9 @@ struct QueueState {
     /// Threads blocked in `EventQueue::wait`. Counted under the lock, so a notifier that
     /// reads zero knows no thread can start waiting without first seeing what it queued.
     waiters: usize,
+    /// When the interrupt that the program has not answered yet was pressed.
+    #[cfg(feature = "terminal")]
+    interrupted_at: Option<std::time::Instant>,
 }
 
 type Notifier = Arc<dyn Fn() + Send + Sync>;
@@ -92,10 +95,29 @@ impl EventQueue {
         self.notify();
     }
 
-    /// Whether an event that `is_wanted` accepts is still waiting to be processed.
+    /// Queue an interrupt and return how long the program has left one unanswered.
     #[cfg(feature = "terminal")]
-    pub fn has_waiting_event(&self, is_wanted: impl Fn(&Event) -> bool) -> bool {
-        lock(&self.state).events.iter().any(is_wanted)
+    pub fn push_interrupt(&self, event: Event) -> Duration {
+        let unanswered = {
+            let mut state = lock(&self.state);
+            state.events.push_back(event);
+            state
+                .interrupted_at
+                .get_or_insert_with(std::time::Instant::now)
+                .elapsed()
+        };
+        self.notify();
+        unanswered
+    }
+
+    /// Note that the program is back in its loop. An interrupt it already took is answered,
+    /// while one that is still queued is not.
+    #[cfg(feature = "terminal")]
+    pub fn answer_interrupts(&self, is_interrupt: impl Fn(&Event) -> bool) {
+        let mut state = lock(&self.state);
+        if state.interrupted_at.is_some() && !state.events.iter().any(is_interrupt) {
+            state.interrupted_at = None;
+        }
     }
 
     pub fn push_call(&self, call: QueuedCall) {

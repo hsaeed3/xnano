@@ -2071,6 +2071,11 @@ impl PyRuntime {
             runtime.check_open("step")?;
             runtime.ensure_open(py)?;
             runtime.shared.is_running.store(true, Ordering::SeqCst);
+            #[cfg(feature = "terminal")]
+            runtime
+                .shared
+                .queue
+                .answer_interrupts(xnano_terminal_runtime::terminal::is_interrupt_chord);
         }
         let timeout = timeout_milliseconds.map(|value| Duration::from_millis(value.max(0) as u64));
         // Wait for work when there is none.
@@ -2700,7 +2705,7 @@ impl PyRuntime {
         if self.config.backend == Backend::Terminal {
             use xnano_terminal_runtime::terminal::{
                 KeyboardMode, MouseCapture, SessionOptions, TerminalSession, abandon_session,
-                is_interrupt_chord,
+                is_interrupt_chord, set_abandon_preparation,
             };
             let options = self.config.options.clone().map_or_else(
                 || PyTerminalOptions::new(None, true, true, true, 250, true, false),
@@ -2737,27 +2742,22 @@ impl PyRuntime {
                 should_capture_output: options.should_capture_output,
             };
             let shared = Arc::clone(&self.shared);
-            // When the Ctrl-C that nothing has processed yet was pressed.
-            let unanswered_interrupt = Mutex::new(std::time::Instant::now());
             let sink: xnano_terminal_runtime::terminal::EventSink =
                 Arc::new(move |mut event: Event| {
-                    // In raw mode Ctrl-C is a key, so a program stuck in a loop never sees it.
-                    // Pressing it again after a second ends the program instead.
-                    if is_interrupt_chord(&event)
-                        && event.key().is_some_and(|key| key.kind == KeyKind::Press)
-                    {
-                        let mut pressed = lock(&unanswered_interrupt);
-                        if !shared.queue.has_waiting_event(is_interrupt_chord) {
-                            *pressed = std::time::Instant::now();
-                        } else if pressed.elapsed() >= Duration::from_secs(1) {
-                            abandon_session(130);
-                        }
-                    }
                     event.timestamp_seconds = shared.clock.elapsed_seconds();
-                    shared.queue.push_event(event);
+                    let is_interrupt = is_interrupt_chord(&event)
+                        && event.key().is_some_and(|key| key.kind == KeyKind::Press);
+                    if !is_interrupt {
+                        shared.queue.push_event(event);
+                    } else if shared.queue.push_interrupt(event) >= Duration::from_secs(1) {
+                        // In raw mode Ctrl-C is a key, so a program stuck in a loop never sees
+                        // it. Pressing it again after a second ends the program instead.
+                        abandon_session(130);
+                    }
                 });
             // Text Python buffered before the session belongs before it, not inside it.
             flush_python_streams(py);
+            set_abandon_preparation(flush_abandoned_streams);
             let woken = Arc::clone(&self.shared);
             let output_notifier: xnano_terminal_runtime::output_capture::OutputNotifier =
                 Arc::new(move || woken.queue.nudge());
@@ -3338,6 +3338,20 @@ fn flush_python_streams(py: Python<'_>) {
             let _ = stream.call_method0("flush");
         }
     }
+}
+
+/// Flush the Python streams of a program that does not answer.
+///
+/// The stuck code may never give up the interpreter or a stream, so this waits briefly on
+/// another thread instead of depending on either.
+#[cfg(feature = "terminal")]
+fn flush_abandoned_streams() {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        Python::try_attach(flush_python_streams);
+        let _ = sender.send(());
+    });
+    let _ = receiver.recv_timeout(Duration::from_millis(500));
 }
 
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
