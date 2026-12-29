@@ -12,7 +12,7 @@ timer uses the main ideas of xnano: a canvas, placements, hooks for keys and
 time, a widget and a sound. Each guide after it explains one part in more
 detail.
 
-You need Python 3.10 to 3.14 and a terminal. The guides explain everything else
+You need Python 3.10 to 3.15 and a terminal. The guides explain everything else
 when you need it.
 
 ## The guides

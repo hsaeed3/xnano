@@ -7,8 +7,8 @@ Build the libraries of examples that `xnano.ai.assets` installs, from the source
     uv run python scripts/build_ai_assets.py           # build and print the catalog values
     uv run python scripts/build_ai_assets.py --update  # also write them into xnano/ai/assets.py
 
-The archives land in `dist/ai-assets/`. They are byte-for-byte reproducible, so the checksums in
-the catalog stay valid until a source changes. Publish them as the files of the GitHub release
+The archives land in `dist/ai-assets/`. With the same zlib version they are byte-for-byte
+reproducible, so the checksums in the catalog stay valid until a source changes. Publish them as the files of the GitHub release
 `ai-assets-<version>`, the address the catalog downloads from.
 
 - Art: every row has the declared width, every letter is in the palette, every palette letter

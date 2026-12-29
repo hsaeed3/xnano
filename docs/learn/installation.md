@@ -20,7 +20,7 @@ uv add xnano
 
 ## Supported platforms
 
-- **Python**: 3.10 to 3.14.
+- **Python**: 3.10 to 3.15.
 - **Linux**: x86_64 and aarch64, with glibc or musl.
 - **macOS**: Intel and Apple silicon.
 - **Windows**: x86_64.

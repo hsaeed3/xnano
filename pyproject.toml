@@ -34,7 +34,7 @@ description = 'A terminal framework for Python: text, widgets, effects, images a
 keywords = ['terminal', 'tui', 'cli', 'console', 'ratatui', 'widgets', 'animation', 'curses', 'pixel-art', 'image', 'bitmap', 'bitmap-font', 'pixel-font', 'figlet', 'png']
 license = {'file' = 'LICENSE'}
 authors = [{ name = 'Hammad Saeed', email = 'hammad@supportvectors.com' }]
-requires-python = '>=3.10,<3.15'
+requires-python = '>=3.10,<3.16'
 classifiers = [
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
@@ -44,6 +44,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Intended Audience :: Developers",
     "Intended Audience :: Information Technology",
     "Intended Audience :: System Administrators",

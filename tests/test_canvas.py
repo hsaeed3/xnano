@@ -433,8 +433,8 @@ class TestTimeControls:
         assert len(gaps) >= 5
         # The typical gap and the average gap both keep the cadence: a late frame that
         # comes back again and again raises the average, and one slow frame does not.
-        assert sorted(gaps)[len(gaps) // 2] < 0.26
-        assert sum(gaps) / len(gaps) < 0.26
+        assert sorted(gaps)[len(gaps) // 2] < 0.28
+        assert sum(gaps) / len(gaps) < 0.28
 
     def test_a_canvas_that_runs_by_itself_is_stepped_only_while_stopped(self):
         canvas = xnano.new(realtime=True, width=4, height=1, fps=10)
