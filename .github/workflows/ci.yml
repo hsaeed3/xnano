@@ -51,6 +51,8 @@ jobs:
       - id: plan
         run: uv run --script .github/scripts/resolve_release.py
         env:
+          # an inline script has no lockfile, which `UV_FROZEN` refuses
+          UV_FROZEN: false
           HAS_FULL_BUILD_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full build') }}
 
   lint:
@@ -513,6 +515,7 @@ jobs:
       - name: Write the release notes
         run: uv run --script .github/scripts/release_notes.py "$GITHUB_REF_NAME" release-notes.md
         env:
+          UV_FROZEN: false
           GH_TOKEN: ${{ github.token }}
 
       - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
@@ -570,6 +573,7 @@ jobs:
       - name: Write the release notes
         run: uv run --script .github/scripts/release_notes.py "$GITHUB_REF_NAME" release-notes.md
         env:
+          UV_FROZEN: false
           GH_TOKEN: ${{ github.token }}
 
       - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3

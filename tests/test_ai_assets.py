@@ -12,7 +12,6 @@ import io
 import json
 import sys
 import tarfile
-import zlib
 from pathlib import Path
 
 import pytest
@@ -110,13 +109,6 @@ class TestCatalog:
         ):
             assets.is_installed('pictures')  # type: ignore[arg-type]
 
-    # The catalog holds the checksums of compressed archives, and zlib 1.4 and zlib-ng
-    # compress the same content to different bytes than the zlib that built them.
-    @pytest.mark.skipif(
-        not zlib.ZLIB_RUNTIME_VERSION.startswith(('1.2', '1.3'))
-        or 'zlib-ng' in zlib.ZLIB_RUNTIME_VERSION,
-        reason='this zlib compresses differently from the one that built the catalog',
-    )
     def test_the_catalog_matches_the_archives_built_from_the_sources(
         self, tmp_path, monkeypatch
     ):

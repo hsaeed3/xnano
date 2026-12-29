@@ -620,126 +620,6 @@ pub fn text(buffer: &Buffer) -> Vec<String> {
         .collect()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use ratatui_core::style::Style;
-
-    fn sample(width: u16, height: u16) -> Buffer {
-        let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
-        buffer.set_string(
-            0,
-            0,
-            "hé中",
-            Style::default().fg(Color::Red).bg(Color::Rgb(1, 2, 3)),
-        );
-        buffer
-    }
-
-    #[test]
-    fn grids_round_trip() {
-        let buffer = sample(6, 2);
-        let packed = pack(&buffer).unwrap();
-        assert_eq!(grid_size(&packed).unwrap(), (6, 2));
-        assert_eq!(unpack(&packed).unwrap(), buffer);
-    }
-
-    #[test]
-    fn malformed_grids_are_errors() {
-        let packed = pack(&sample(4, 2)).unwrap();
-        for bad in [
-            &packed[..packed.len() - 1],
-            b"XCG1".as_slice(),
-            b"",
-            b"nope",
-        ] {
-            assert!(unpack(bad).is_err());
-        }
-        let mut trailing = packed.clone();
-        trailing.push(0);
-        assert!(unpack(&trailing).is_err());
-    }
-
-    #[test]
-    fn oversized_grids_are_refused_on_both_sides() {
-        let error = check_grid_size(4000, 1001).unwrap_err();
-        assert!(error.to_string().contains("limit"));
-        let mut header = GRID_MAGIC.to_vec();
-        header.extend_from_slice(&4000_u16.to_le_bytes());
-        header.extend_from_slice(&1001_u16.to_le_bytes());
-        assert!(unpack(&header).is_err());
-    }
-
-    #[test]
-    fn animations_round_trip_and_pick_frames_by_time() {
-        let animation = CellAnimation {
-            frames: vec![
-                AnimationFrame {
-                    grid: sample(3, 1),
-                    duration_milliseconds: 100,
-                },
-                AnimationFrame {
-                    grid: Buffer::empty(Rect::new(0, 0, 3, 1)),
-                    duration_milliseconds: 50,
-                },
-            ],
-            should_loop: true,
-        };
-        let packed = pack_animation(&animation).unwrap();
-        let decoded = unpack_animation(&packed).unwrap();
-        assert_eq!(decoded, animation);
-        assert_eq!(decoded.frame_index_at(-5), 0);
-        assert_eq!(decoded.frame_index_at(99), 0);
-        assert_eq!(decoded.frame_index_at(100), 1);
-        assert_eq!(decoded.frame_index_at(150), 0);
-        assert_eq!(decoded.milliseconds_until_next_frame(40), Some(60));
-        let once = CellAnimation {
-            should_loop: false,
-            ..animation
-        };
-        assert_eq!(once.frame_index_at(10_000), 1);
-        assert_eq!(once.milliseconds_until_next_frame(10_000), None);
-    }
-
-    #[test]
-    fn malformed_animations_are_errors() {
-        assert!(unpack_animation(b"XCA1").is_err());
-        assert!(unpack_animation(b"XCA1\x00\x00\x00\x00\x00").is_err());
-        assert!(
-            pack_animation(&CellAnimation {
-                frames: vec![],
-                should_loop: true
-            })
-            .is_err()
-        );
-    }
-
-    #[test]
-    fn text_never_contains_escape_sequences() {
-        let mut buffer = Buffer::empty(Rect::new(0, 0, 3, 1));
-        buffer[(0, 0)].set_symbol("\x1b_Gpayload\x1b\\");
-        buffer[(1, 0)].diff_option = CellDiffOption::Skip;
-        buffer[(2, 0)].set_symbol("x");
-        assert!(has_graphics_protocol_cells(&buffer));
-        assert_eq!(text(&buffer), vec!["  x".to_string()]);
-    }
-
-    #[test]
-    fn ansi_rows_match_the_text_rows() {
-        let mut buffer = Buffer::empty(Rect::new(0, 0, 2, 3));
-        buffer.set_string(0, 0, "ab", Style::default().fg(Color::Red));
-        buffer.set_string(0, 2, "cd", Style::default());
-        let output = ansi(&buffer);
-        assert!(!output.ends_with('\n'));
-        assert!(output.ends_with("\x1b[0m"));
-        assert_eq!(output.split('\n').count(), text(&buffer).len());
-        assert_eq!(
-            output,
-            "\x1b[0;31mab\x1b[0m\n\x1b[0m  \x1b[0m\n\x1b[0mcd\x1b[0m"
-        );
-    }
-}
-
 /// The version of the cell grid and cell animation formats.
 pub const FORMAT_VERSION: u32 = 1;
 
@@ -877,4 +757,124 @@ pub fn inspect_animation(data: &[u8], limits: &Limits) -> Result<AnimationInfo, 
         duration_milliseconds: animation.duration_milliseconds(),
         should_loop: animation.should_loop,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ratatui_core::style::Style;
+
+    fn sample(width: u16, height: u16) -> Buffer {
+        let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
+        buffer.set_string(
+            0,
+            0,
+            "hé中",
+            Style::default().fg(Color::Red).bg(Color::Rgb(1, 2, 3)),
+        );
+        buffer
+    }
+
+    #[test]
+    fn grids_round_trip() {
+        let buffer = sample(6, 2);
+        let packed = pack(&buffer).unwrap();
+        assert_eq!(grid_size(&packed).unwrap(), (6, 2));
+        assert_eq!(unpack(&packed).unwrap(), buffer);
+    }
+
+    #[test]
+    fn malformed_grids_are_errors() {
+        let packed = pack(&sample(4, 2)).unwrap();
+        for bad in [
+            &packed[..packed.len() - 1],
+            b"XCG1".as_slice(),
+            b"",
+            b"nope",
+        ] {
+            assert!(unpack(bad).is_err());
+        }
+        let mut trailing = packed.clone();
+        trailing.push(0);
+        assert!(unpack(&trailing).is_err());
+    }
+
+    #[test]
+    fn oversized_grids_are_refused_on_both_sides() {
+        let error = check_grid_size(4000, 1001).unwrap_err();
+        assert!(error.to_string().contains("limit"));
+        let mut header = GRID_MAGIC.to_vec();
+        header.extend_from_slice(&4000_u16.to_le_bytes());
+        header.extend_from_slice(&1001_u16.to_le_bytes());
+        assert!(unpack(&header).is_err());
+    }
+
+    #[test]
+    fn animations_round_trip_and_pick_frames_by_time() {
+        let animation = CellAnimation {
+            frames: vec![
+                AnimationFrame {
+                    grid: sample(3, 1),
+                    duration_milliseconds: 100,
+                },
+                AnimationFrame {
+                    grid: Buffer::empty(Rect::new(0, 0, 3, 1)),
+                    duration_milliseconds: 50,
+                },
+            ],
+            should_loop: true,
+        };
+        let packed = pack_animation(&animation).unwrap();
+        let decoded = unpack_animation(&packed).unwrap();
+        assert_eq!(decoded, animation);
+        assert_eq!(decoded.frame_index_at(-5), 0);
+        assert_eq!(decoded.frame_index_at(99), 0);
+        assert_eq!(decoded.frame_index_at(100), 1);
+        assert_eq!(decoded.frame_index_at(150), 0);
+        assert_eq!(decoded.milliseconds_until_next_frame(40), Some(60));
+        let once = CellAnimation {
+            should_loop: false,
+            ..animation
+        };
+        assert_eq!(once.frame_index_at(10_000), 1);
+        assert_eq!(once.milliseconds_until_next_frame(10_000), None);
+    }
+
+    #[test]
+    fn malformed_animations_are_errors() {
+        assert!(unpack_animation(b"XCA1").is_err());
+        assert!(unpack_animation(b"XCA1\x00\x00\x00\x00\x00").is_err());
+        assert!(
+            pack_animation(&CellAnimation {
+                frames: vec![],
+                should_loop: true
+            })
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn text_never_contains_escape_sequences() {
+        let mut buffer = Buffer::empty(Rect::new(0, 0, 3, 1));
+        buffer[(0, 0)].set_symbol("\x1b_Gpayload\x1b\\");
+        buffer[(1, 0)].diff_option = CellDiffOption::Skip;
+        buffer[(2, 0)].set_symbol("x");
+        assert!(has_graphics_protocol_cells(&buffer));
+        assert_eq!(text(&buffer), vec!["  x".to_string()]);
+    }
+
+    #[test]
+    fn ansi_rows_match_the_text_rows() {
+        let mut buffer = Buffer::empty(Rect::new(0, 0, 2, 3));
+        buffer.set_string(0, 0, "ab", Style::default().fg(Color::Red));
+        buffer.set_string(0, 2, "cd", Style::default());
+        let output = ansi(&buffer);
+        assert!(!output.ends_with('\n'));
+        assert!(output.ends_with("\x1b[0m"));
+        assert_eq!(output.split('\n').count(), text(&buffer).len());
+        assert_eq!(
+            output,
+            "\x1b[0;31mab\x1b[0m\n\x1b[0m  \x1b[0m\n\x1b[0mcd\x1b[0m"
+        );
+    }
 }
