@@ -64,9 +64,9 @@ classifiers = [
 # [pyproject.toml](https://github.com/pydantic/monty/blob/main/packages/pydantic-monty/pyproject.toml),
 #
 # [! AUTO-VERSIONING - DO NOT EDIT THIS BY HAND]
-version = '2.4.0b1'
+version = '2.4.0'
 dependencies = [
-    "xnano-core>=2.3.0b1",
+    "xnano-core>=2.3.0",
 ]
 
 [project.optional-dependencies]
