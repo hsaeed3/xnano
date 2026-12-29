@@ -32,7 +32,8 @@ use crate::event::{Event, EventKind, EventPayload, terminal::from_crossterm};
 use crate::geometry::Size;
 use crate::grid::{Grid, is_protocol_cell};
 use crate::output_capture::{
-    OutputCapture, OutputNotifier, TerminalOutput, lift_capture, terminal_output,
+    CapturedPiece, OutputCapture, OutputNotifier, TerminalOutput, finish_active_capture,
+    lift_capture, terminal_output,
 };
 
 pub use crate::device::{DeviceModes, KeyboardInfo, Status, TerminalInfo};
@@ -338,11 +339,9 @@ pub struct SessionOptions {
 /// kind of event passes.
 pub fn should_deliver(event: &Event, options: &SessionOptions) -> bool {
     match &event.payload {
-        EventPayload::Key(key) => {
+        EventPayload::Key(_) => {
             options.keyboard != KeyboardMode::Off
-                || (options.keeps_interrupt_chord
-                    && key.key == "c"
-                    && key.modifiers.contains(crate::event::KeyModifiers::CONTROL))
+                || (options.keeps_interrupt_chord && is_interrupt_chord(event))
         }
         EventPayload::Mouse(mouse) => {
             if mouse.kind == crate::event::MouseKind::Scroll {
@@ -353,6 +352,12 @@ pub fn should_deliver(event: &Event, options: &SessionOptions) -> bool {
         }
         _ => true,
     }
+}
+
+/// Whether an event is a key event of Ctrl-C.
+pub fn is_interrupt_chord(event: &Event) -> bool {
+    matches!(&event.payload, EventPayload::Key(key)
+        if key.key == "c" && key.modifiers.contains(crate::event::KeyModifiers::CONTROL))
 }
 
 /// Rolls back terminal modes if taking over the terminal fails halfway through.
@@ -370,6 +375,7 @@ impl Drop for TerminalSetupGuard {
         let mut output = terminal_output();
         if self.modes.is_alternate_screen_enabled {
             let _ = output.execute(LeaveAlternateScreen);
+            IS_ON_ALTERNATE_SCREEN.store(false, Ordering::SeqCst);
         }
         if self.modes.is_raw_mode_enabled {
             let _ = disable_raw_mode();
@@ -401,6 +407,39 @@ pub fn emit_reset_sequences() {
     let _ = out.execute(SetAttribute(Attribute::Reset));
     let _ = out.write_all(RESET_BLOB);
     let _ = out.flush();
+}
+
+/// Whether the live session draws on the alternate screen.
+static IS_ON_ALTERNATE_SCREEN: AtomicBool = AtomicBool::new(false);
+
+static ABANDON_PREPARATION: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
+
+/// Set what runs before `abandon_session` ends the process, such as handing over text the
+/// program buffered. It must return soon even while the program is stuck.
+pub fn set_abandon_preparation(prepare: fn()) {
+    let _ = ABANDON_PREPARATION.set(prepare);
+}
+
+/// End the process while the program does not answer: put the terminal back, print the text
+/// that was held back and exit.
+///
+/// The session belongs to a thread that is stuck, so nothing here waits for it.
+pub fn abandon_session(exit_code: i32) -> ! {
+    if let Some(prepare) = ABANDON_PREPARATION.get() {
+        prepare();
+    }
+    let _ = disable_raw_mode();
+    let mut output = terminal_output();
+    if IS_ON_ALTERNATE_SCREEN.load(Ordering::SeqCst) {
+        let _ = output.execute(LeaveAlternateScreen);
+    } else {
+        // Below the line the cursor is on, without the rest of an inline region.
+        let _ = output.write_all(b"\r\n\x1b[J");
+    }
+    let _ = output.flush();
+    emit_reset_sequences();
+    finish_active_capture();
+    std::process::exit(exit_code)
 }
 
 thread_local! {
@@ -479,7 +518,7 @@ mod exit_signals {
     //! The first becomes an `exit_requested` event so the application can shut down; a
     //! second restores the terminal and exits.
 
-    use super::{Event, EventKind, EventPayload, EventSink, emit_reset_sequences};
+    use super::{Event, EventKind, EventPayload, EventSink};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex, Once, Weak};
 
@@ -505,9 +544,7 @@ mod exit_signals {
             return;
         }
         if IS_EXIT_REQUESTED.swap(true, Ordering::SeqCst) {
-            let _ = crossterm::terminal::disable_raw_mode();
-            emit_reset_sequences();
-            std::process::exit(128 + signal);
+            super::abandon_session(128 + signal);
         }
         for sink in sinks {
             sink(Event::new(
@@ -907,6 +944,7 @@ impl TerminalSession {
         let is_inline = options.inline_height.is_some();
         if options.alternate_screen && !is_inline {
             output.execute(EnterAlternateScreen)?;
+            IS_ON_ALTERNATE_SCREEN.store(true, Ordering::SeqCst);
             setup.modes.is_alternate_screen_enabled = true;
         }
         // The terminal reports the wheel only while mouse reporting is on, so a wheel without
@@ -994,18 +1032,26 @@ impl TerminalSession {
         })
     }
 
-    /// The text written to standard output and standard error since the last call, or
-    /// nothing when output is not captured. Text taken here is not printed when the
-    /// session ends.
     /// Whether standard output and standard error are being held back from the screen.
     pub fn is_output_captured(&self) -> bool {
         self.capture.is_some()
     }
 
+    /// The text written to standard output and standard error since the last call, or
+    /// nothing when output is not captured. Text taken here is not printed when the
+    /// session ends.
     pub fn take_captured_output(&self) -> String {
         self.capture
             .as_ref()
             .map(OutputCapture::take)
+            .unwrap_or_default()
+    }
+
+    /// The same text as [`Self::take_captured_output`], in pieces that name their stream.
+    pub fn take_captured_pieces(&self) -> Vec<CapturedPiece> {
+        self.capture
+            .as_ref()
+            .map(OutputCapture::take_pieces)
             .unwrap_or_default()
     }
 
@@ -1216,6 +1262,7 @@ impl TerminalSession {
         let mut output = terminal_output();
         if self.modes.is_alternate_screen_enabled {
             let _ = output.execute(LeaveAlternateScreen);
+            IS_ON_ALTERNATE_SCREEN.store(false, Ordering::SeqCst);
         }
         if self.options.should_clear_on_close && !self.modes.is_alternate_screen_enabled {
             // A transient session leaves nothing behind: erase its area and put the cursor

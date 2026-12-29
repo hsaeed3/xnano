@@ -272,6 +272,41 @@ impl PyFrameMetrics {
     }
 }
 
+#[pyclass(name = "CapturedPiece", module = "xnano_core._xnano_core", frozen)]
+pub struct PyCapturedPiece {
+    stream: &'static str,
+    text: String,
+}
+
+#[pymethods]
+impl PyCapturedPiece {
+    fn __richcmp__(
+        slf: &Bound<'_, Self>,
+        other: &Bound<'_, PyAny>,
+        operation: pyo3::basic::CompareOp,
+    ) -> PyResult<Py<PyAny>> {
+        crate::reprs::compare_by_properties(slf.as_any(), other, operation)
+    }
+
+    fn __hash__(slf: &Bound<'_, Self>) -> PyResult<isize> {
+        crate::reprs::hash_by_properties(slf.as_any())
+    }
+
+    fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
+        crate::reprs::described(slf.as_any(), &["stream", "text"])
+    }
+
+    #[getter]
+    fn stream(&self) -> &'static str {
+        self.stream
+    }
+
+    #[getter]
+    fn text(&self) -> &str {
+        &self.text
+    }
+}
+
 #[pyclass(name = "FrameSnapshot", module = "xnano_core._xnano_core", frozen)]
 pub struct PyFrameSnapshot {
     grid: Arc<Grid>,
@@ -2036,6 +2071,11 @@ impl PyRuntime {
             runtime.check_open("step")?;
             runtime.ensure_open(py)?;
             runtime.shared.is_running.store(true, Ordering::SeqCst);
+            #[cfg(feature = "terminal")]
+            runtime
+                .shared
+                .queue
+                .answer_interrupts(xnano_terminal_runtime::terminal::is_interrupt_chord);
         }
         let timeout = timeout_milliseconds.map(|value| Duration::from_millis(value.max(0) as u64));
         // Wait for work when there is none.
@@ -2291,6 +2331,27 @@ impl PyRuntime {
             return session.take_captured_output();
         }
         String::new()
+    }
+
+    /// The same text in the order it was received, each piece with its stream.
+    fn take_captured_pieces(&self) -> Vec<PyCapturedPiece> {
+        #[cfg(feature = "terminal")]
+        if let Some(session) = self.session.borrow().as_ref() {
+            use xnano_terminal_runtime::output_capture::Stream;
+
+            return session
+                .take_captured_pieces()
+                .into_iter()
+                .map(|piece| PyCapturedPiece {
+                    stream: match piece.stream {
+                        Stream::Output => "stdout",
+                        Stream::Error => "stderr",
+                    },
+                    text: piece.text,
+                })
+                .collect();
+        }
+        Vec::new()
     }
 
     fn snapshot(&self) -> PyFrameSnapshot {
@@ -2643,7 +2704,8 @@ impl PyRuntime {
         #[cfg(feature = "terminal")]
         if self.config.backend == Backend::Terminal {
             use xnano_terminal_runtime::terminal::{
-                KeyboardMode, MouseCapture, SessionOptions, TerminalSession,
+                KeyboardMode, MouseCapture, SessionOptions, TerminalSession, abandon_session,
+                is_interrupt_chord, set_abandon_preparation,
             };
             let options = self.config.options.clone().map_or_else(
                 || PyTerminalOptions::new(None, true, true, true, 250, true, false),
@@ -2683,10 +2745,19 @@ impl PyRuntime {
             let sink: xnano_terminal_runtime::terminal::EventSink =
                 Arc::new(move |mut event: Event| {
                     event.timestamp_seconds = shared.clock.elapsed_seconds();
-                    shared.queue.push_event(event);
+                    let is_interrupt = is_interrupt_chord(&event)
+                        && event.key().is_some_and(|key| key.kind == KeyKind::Press);
+                    if !is_interrupt {
+                        shared.queue.push_event(event);
+                    } else if shared.queue.push_interrupt(event) >= Duration::from_secs(1) {
+                        // In raw mode Ctrl-C is a key, so a program stuck in a loop never sees
+                        // it. Pressing it again after a second ends the program instead.
+                        abandon_session(130);
+                    }
                 });
             // Text Python buffered before the session belongs before it, not inside it.
             flush_python_streams(py);
+            set_abandon_preparation(flush_abandoned_streams);
             let woken = Arc::clone(&self.shared);
             let output_notifier: xnano_terminal_runtime::output_capture::OutputNotifier =
                 Arc::new(move || woken.queue.nudge());
@@ -3269,9 +3340,24 @@ fn flush_python_streams(py: Python<'_>) {
     }
 }
 
+/// Flush the Python streams of a program that does not answer.
+///
+/// The stuck code may never give up the interpreter or a stream, so this waits briefly on
+/// another thread instead of depending on either.
+#[cfg(feature = "terminal")]
+fn flush_abandoned_streams() {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        Python::try_attach(flush_python_streams);
+        let _ = sender.send(());
+    });
+    let _ = receiver.recv_timeout(Duration::from_millis(500));
+}
+
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyStepResult>()?;
     m.add_class::<PyFrameMetrics>()?;
+    m.add_class::<PyCapturedPiece>()?;
     m.add_class::<PyFrameSnapshot>()?;
     m.add_class::<PyEventStream>()?;
     m.add_class::<PyWaker>()?;

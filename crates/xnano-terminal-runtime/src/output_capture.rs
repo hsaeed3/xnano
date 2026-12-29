@@ -7,8 +7,9 @@
 //! [`OutputCapture`] points descriptors 1 and 2 at pipes and reads them on background
 //! threads, so nothing a program prints can reach the screen. The session itself draws
 //! through [`terminal_output`], which keeps writing to the real terminal. When the session
-//! ends, whatever was not collected with [`OutputCapture::take`] is printed to the stream it
-//! was written to, so no output is lost.
+//! ends, whatever was not collected with [`OutputCapture::take`] or
+//! [`OutputCapture::take_pieces`] is printed to the stream it was written to, so no output is
+//! lost.
 //!
 //! On platforms other than Unix nothing is captured.
 
@@ -17,23 +18,37 @@ use std::io::{self, IsTerminal, Write};
 #[cfg(unix)]
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
 /// The most captured bytes kept; older output is dropped first.
 pub const MAXIMUM_CAPTURED_BYTES: usize = 8 * 1024 * 1024;
 
-/// Which stream a chunk was written to.
+/// Which stream captured text was written to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stream {
     Output,
     Error,
 }
 
+/// Captured text and the stream it was written to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CapturedPiece {
+    pub stream: Stream,
+    pub text: String,
+}
+
+/// The bytes of one read, exactly as they were written.
 #[derive(Debug)]
 struct Chunk {
-    sequence: u64,
     stream: Stream,
     bytes: Vec<u8>,
+}
+
+/// The chunks that were not taken, in the order they were received across both streams.
+#[derive(Default)]
+struct Queue {
+    chunks: VecDeque<Chunk>,
+    total_bytes: usize,
 }
 
 /// Called from a background thread whenever new output was captured.
@@ -43,50 +58,87 @@ pub type OutputNotifier = Arc<dyn Fn() + Send + Sync>;
 #[cfg_attr(not(unix), allow(dead_code))]
 #[derive(Default)]
 struct Captured {
-    chunks: Mutex<VecDeque<Chunk>>,
-    total_bytes: Mutex<usize>,
+    queue: Mutex<Queue>,
     dropped_bytes: AtomicU64,
-    next_sequence: AtomicU64,
 }
 
 #[cfg_attr(not(unix), allow(dead_code))]
 impl Captured {
+    fn queue(&self) -> MutexGuard<'_, Queue> {
+        self.queue
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
     fn push(&self, stream: Stream, bytes: &[u8]) {
-        let mut chunks = self
-            .chunks
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut total = self
-            .total_bytes
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        chunks.push_back(Chunk {
-            sequence: self.next_sequence.fetch_add(1, Ordering::SeqCst),
+        let mut queue = self.queue();
+        queue.chunks.push_back(Chunk {
             stream,
             bytes: bytes.to_vec(),
         });
-        *total += bytes.len();
-        while *total > MAXIMUM_CAPTURED_BYTES {
-            let Some(oldest) = chunks.pop_front() else {
+        queue.total_bytes += bytes.len();
+        while queue.total_bytes > MAXIMUM_CAPTURED_BYTES {
+            let Some(oldest) = queue.chunks.pop_front() else {
                 break;
             };
-            *total -= oldest.bytes.len();
+            queue.total_bytes -= oldest.bytes.len();
             self.dropped_bytes
                 .fetch_add(oldest.bytes.len() as u64, Ordering::SeqCst);
         }
     }
 
-    fn drain(&self) -> Vec<Chunk> {
-        let mut chunks = self
-            .chunks
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        *self
-            .total_bytes
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = 0;
-        std::mem::take(&mut *chunks).into()
+    /// Remove every chunk, as bytes.
+    fn drain(&self) -> VecDeque<Chunk> {
+        std::mem::take(&mut *self.queue()).chunks
     }
+
+    /// Remove every whole character, as text. Each stream is decoded on its own, so a
+    /// character split between two reads is put together even when the other stream was
+    /// written in between. The bytes of a character that has not fully arrived stay in the
+    /// queue, for the next call or for the end of the capture.
+    fn drain_pieces(&self) -> Vec<CapturedPiece> {
+        let mut queue = self.queue();
+        let mut pieces: Vec<CapturedPiece> = Vec::new();
+        let (mut output, mut error) = (Vec::new(), Vec::new());
+        for chunk in std::mem::take(&mut *queue).chunks {
+            let unfinished = match chunk.stream {
+                Stream::Output => &mut output,
+                Stream::Error => &mut error,
+            };
+            let mut bytes = std::mem::take(unfinished);
+            bytes.extend_from_slice(&chunk.bytes);
+            *unfinished = bytes.split_off(bytes.len() - unfinished_character_length(&bytes));
+            if bytes.is_empty() {
+                continue;
+            }
+            let text = String::from_utf8_lossy(&bytes);
+            match pieces.last_mut() {
+                Some(last) if last.stream == chunk.stream => last.text.push_str(&text),
+                _ => pieces.push(CapturedPiece {
+                    stream: chunk.stream,
+                    text: text.into_owned(),
+                }),
+            }
+        }
+        for (stream, bytes) in [(Stream::Output, output), (Stream::Error, error)] {
+            if !bytes.is_empty() {
+                queue.total_bytes += bytes.len();
+                queue.chunks.push_back(Chunk { stream, bytes });
+            }
+        }
+        pieces
+    }
+}
+
+/// How many bytes at the end of `bytes` begin a UTF-8 character that needs more bytes.
+fn unfinished_character_length(bytes: &[u8]) -> usize {
+    // A character is at most four bytes, so an unfinished one is at most three.
+    (1..=bytes.len().min(3))
+        .find(|length| {
+            std::str::from_utf8(&bytes[bytes.len() - length..])
+                .is_err_and(|error| error.valid_up_to() == 0 && error.error_len().is_none())
+        })
+        .unwrap_or(0)
 }
 
 #[cfg(unix)]
@@ -100,7 +152,7 @@ mod platform {
     use std::time::Duration;
 
     use rustix::event::{PollFd, PollFlags, Timespec, poll};
-    use rustix::io::dup;
+    use rustix::io::{FdFlags, fcntl_dupfd_cloexec, fcntl_setfd, ioctl_fionread};
     use rustix::pipe::pipe;
     use rustix::stdio::{dup2_stderr, dup2_stdout, stderr, stdout};
 
@@ -156,6 +208,9 @@ mod platform {
         let mut pipe = pipe;
         let mut buffer = vec![0_u8; 16 * 1024];
         loop {
+            // Read before the pipe is looked at: everything written before the stop is in the
+            // pipe by then.
+            let is_stopping = should_stop.load(Ordering::SeqCst);
             let timeout = Timespec {
                 tv_sec: 0,
                 tv_nsec: Duration::from_millis(40).as_nanos() as _,
@@ -165,10 +220,19 @@ mod platform {
                 matches!(poll(&mut descriptors, Some(&timeout)), Ok(count) if count > 0)
             };
             if !is_readable {
-                if should_stop.load(Ordering::SeqCst) {
+                if is_stopping {
                     return;
                 }
                 continue;
+            }
+            if is_stopping {
+                // A child process can hold the stream open and never stop writing, so only
+                // what is in the pipe now is read, not everything until the stream ends.
+                let waiting = ioctl_fionread(&pipe).unwrap_or(0);
+                let mut bytes = Vec::new();
+                let _ = pipe.take(waiting).read_to_end(&mut bytes);
+                captured.push(stream, &bytes);
+                return;
             }
             match pipe.read(&mut buffer) {
                 // Every writer closed.
@@ -189,10 +253,14 @@ mod platform {
         captured: &Arc<Captured>,
         notifier: Option<OutputNotifier>,
     ) -> io::Result<Redirect> {
-        let real_output = dup(stdout())?;
-        let real_error = dup(stderr())?;
+        // A child process gets descriptors 1 and 2 and none of the copies kept here.
+        let real_output = fcntl_dupfd_cloexec(stdout(), 3)?;
+        let real_error = fcntl_dupfd_cloexec(stderr(), 3)?;
         let (output_read, output_write) = pipe()?;
         let (error_read, error_write) = pipe()?;
+        for end in [&output_read, &output_write, &error_read, &error_write] {
+            fcntl_setfd(end, FdFlags::CLOEXEC)?;
+        }
         dup2_stdout(&output_write)?;
         dup2_stderr(&error_write)?;
         // Only descriptors 1 and 2 (and the lift below) may keep the write ends open, so
@@ -306,11 +374,13 @@ pub fn lift_capture() -> impl Drop {
     platform::lift()
 }
 
-/// Where the live session draws: the real terminal, even while output is captured.
+/// A writer that waits for room when what it writes to is full. For the live session it is the
+/// real terminal, even while output is captured.
 pub struct TerminalOutput(OutputTarget);
 
 enum OutputTarget {
     Standard(io::Stdout),
+    Error(io::Stderr),
     #[cfg(unix)]
     Terminal(io::BufWriter<std::fs::File>),
 }
@@ -337,6 +407,7 @@ impl TerminalOutput {
     pub fn is_terminal(&self) -> bool {
         match &self.0 {
             OutputTarget::Standard(output) => output.is_terminal(),
+            OutputTarget::Error(output) => output.is_terminal(),
             #[cfg(unix)]
             OutputTarget::Terminal(output) => output.get_ref().is_terminal(),
         }
@@ -362,6 +433,7 @@ impl Write for TerminalOutput {
         loop {
             let result = match &mut self.0 {
                 OutputTarget::Standard(output) => output.write(bytes),
+                OutputTarget::Error(output) => output.write(bytes),
                 #[cfg(unix)]
                 OutputTarget::Terminal(output) => output.write(bytes),
             };
@@ -375,6 +447,7 @@ impl Write for TerminalOutput {
         loop {
             let result = match &mut self.0 {
                 OutputTarget::Standard(output) => output.flush(),
+                OutputTarget::Error(output) => output.flush(),
                 #[cfg(unix)]
                 OutputTarget::Terminal(output) => output.flush(),
             };
@@ -400,6 +473,7 @@ impl TerminalOutput {
 
             let fd = match &self.0 {
                 OutputTarget::Standard(output) => output.as_fd().try_clone_to_owned(),
+                OutputTarget::Error(output) => output.as_fd().try_clone_to_owned(),
                 OutputTarget::Terminal(output) => output.get_ref().as_fd().try_clone_to_owned(),
             };
             let Ok(fd) = fd else {
@@ -421,9 +495,28 @@ impl TerminalOutput {
 }
 
 /// Standard output and standard error, captured until [`OutputCapture::finish`].
-pub struct OutputCapture {
+pub struct OutputCapture(Arc<CaptureState>);
+
+struct CaptureState {
     captured: Arc<Captured>,
-    redirect: Option<platform::Redirect>,
+    /// Taken by whoever ends the capture first.
+    redirect: Mutex<Option<platform::Redirect>>,
+}
+
+/// The capture that holds descriptors 1 and 2, for ending it without the session that owns it.
+static ACTIVE: Mutex<Weak<CaptureState>> = Mutex::new(Weak::new());
+
+/// End the running capture, if there is one, and print what was not taken.
+///
+/// For a process that is about to exit while the owner of the capture cannot answer.
+pub fn finish_active_capture() {
+    let active = ACTIVE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .upgrade();
+    if let Some(state) = active {
+        state.finish();
+    }
 }
 
 impl OutputCapture {
@@ -436,10 +529,14 @@ impl OutputCapture {
         let _ = io::stdout().flush();
         let _ = io::stderr().flush();
         let redirect = platform::start(&captured, notifier)?;
-        Ok(Self {
+        let state = Arc::new(CaptureState {
             captured,
-            redirect: Some(redirect),
-        })
+            redirect: Mutex::new(Some(redirect)),
+        });
+        *ACTIVE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Arc::downgrade(&state);
+        Ok(Self(state))
     }
 
     /// Everything captured since the last call, with both streams joined. Text from one
@@ -447,28 +544,49 @@ impl OutputCapture {
     /// order it was read, which can differ slightly from the order it was written. The
     /// text is no longer printed when the capture finishes.
     pub fn take(&self) -> String {
-        let mut chunks = self.captured.drain();
-        chunks.sort_by_key(|chunk| chunk.sequence);
-        let bytes: Vec<u8> = chunks.into_iter().flat_map(|chunk| chunk.bytes).collect();
+        let bytes: Vec<u8> = self
+            .0
+            .captured
+            .drain()
+            .into_iter()
+            .flat_map(|chunk| chunk.bytes)
+            .collect();
         String::from_utf8_lossy(&bytes).into_owned()
+    }
+
+    /// Everything captured since the last call, in the order it was received, each piece
+    /// with the stream it was written to. Neighboring text of one stream is one piece.
+    ///
+    /// The bytes of a character that has not fully arrived are not taken: the next call
+    /// returns the whole character, or the bytes are printed when the capture finishes.
+    /// Bytes that are not UTF-8 become `U+FFFD`.
+    pub fn take_pieces(&self) -> Vec<CapturedPiece> {
+        self.0.captured.drain_pieces()
     }
 
     /// Give standard output and standard error back, then print what was not taken to the
     /// stream it was written to.
-    pub fn finish(mut self) {
-        self.finish_in_place();
+    pub fn finish(self) {
+        self.0.finish();
     }
+}
 
-    fn finish_in_place(&mut self) {
-        let Some(redirect) = self.redirect.take() else {
+impl CaptureState {
+    fn finish(&self) {
+        let redirect = self
+            .redirect
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        let Some(redirect) = redirect else {
             return;
         };
         let _ = io::stdout().flush();
         let _ = io::stderr().flush();
         redirect.restore();
-        let mut chunks = self.captured.drain();
-        chunks.sort_by_key(|chunk| chunk.sequence);
-        let (mut output, mut error) = (io::stdout().lock(), io::stderr().lock());
+        let chunks = self.captured.drain();
+        let mut output = TerminalOutput(OutputTarget::Standard(io::stdout()));
+        let mut error = TerminalOutput(OutputTarget::Error(io::stderr()));
         for chunk in chunks {
             let _ = match chunk.stream {
                 Stream::Output => output.write_all(&chunk.bytes),
@@ -490,7 +608,7 @@ impl OutputCapture {
 
 impl Drop for OutputCapture {
     fn drop(&mut self) {
-        self.finish_in_place();
+        self.0.finish();
     }
 }
 
@@ -594,5 +712,103 @@ mod tests {
             captured.dropped_bytes.load(Ordering::SeqCst),
             block.len() as u64
         );
+    }
+
+    fn piece(stream: Stream, text: &str) -> CapturedPiece {
+        CapturedPiece {
+            stream,
+            text: text.to_owned(),
+        }
+    }
+
+    #[test]
+    fn pieces_keep_their_stream_and_the_order_across_streams() {
+        let captured = Captured::default();
+        captured.push(Stream::Output, b"one ");
+        captured.push(Stream::Output, b"two\n");
+        captured.push(Stream::Error, b"three\n");
+        captured.push(Stream::Output, b"four");
+        assert_eq!(
+            captured.drain_pieces(),
+            [
+                piece(Stream::Output, "one two\n"),
+                piece(Stream::Error, "three\n"),
+                piece(Stream::Output, "four"),
+            ]
+        );
+        assert_eq!(captured.drain_pieces(), []);
+        assert_eq!(captured.queue().total_bytes, 0);
+    }
+
+    #[test]
+    fn a_character_split_anywhere_is_whole_in_one_take_or_in_two() {
+        for character in ["\u{e9}", "\u{20ac}", "\u{1f980}"] {
+            for split in 1..character.len() {
+                for is_taken_between in [false, true] {
+                    let captured = Captured::default();
+                    let (first, second) = character.as_bytes().split_at(split);
+                    captured.push(Stream::Output, &[b"a", first].concat());
+                    // The other stream is written in the middle of the character.
+                    captured.push(Stream::Error, b"error");
+                    let mut pieces = Vec::new();
+                    if is_taken_between {
+                        pieces = captured.drain_pieces();
+                        assert_eq!(captured.queue().total_bytes, split);
+                    }
+                    captured.push(Stream::Output, &[second, b"b"].concat());
+                    pieces.extend(captured.drain_pieces());
+                    assert_eq!(
+                        pieces,
+                        [
+                            piece(Stream::Output, "a"),
+                            piece(Stream::Error, "error"),
+                            piece(Stream::Output, &format!("{character}b")),
+                        ]
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn both_streams_can_wait_for_the_rest_of_a_character() {
+        let captured = Captured::default();
+        captured.push(Stream::Output, b"\xe2\x82");
+        captured.push(Stream::Error, b"\xc3");
+        assert_eq!(captured.drain_pieces(), []);
+        assert_eq!(captured.drain_pieces(), []);
+        captured.push(Stream::Error, b"\xa9");
+        captured.push(Stream::Output, b"\xac");
+        assert_eq!(
+            captured.drain_pieces(),
+            [
+                piece(Stream::Error, "\u{e9}"),
+                piece(Stream::Output, "\u{20ac}"),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_unfinished_character_stays_as_bytes_for_the_end_of_the_capture() {
+        let captured = Captured::default();
+        captured.push(Stream::Error, b"text\xe2\x82");
+        assert_eq!(captured.drain_pieces(), [piece(Stream::Error, "text")]);
+        let left = captured.drain();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].stream, Stream::Error);
+        assert_eq!(left[0].bytes, b"\xe2\x82");
+    }
+
+    #[test]
+    fn bytes_that_are_not_text_are_replaced_and_never_held_back() {
+        let captured = Captured::default();
+        captured.push(Stream::Output, b"a\xff");
+        captured.push(Stream::Output, b"\xe2\x82");
+        captured.push(Stream::Output, b"b\x80");
+        assert_eq!(
+            captured.drain_pieces(),
+            [piece(Stream::Output, "a\u{fffd}\u{fffd}b\u{fffd}")]
+        );
+        assert!(captured.drain().is_empty());
     }
 }

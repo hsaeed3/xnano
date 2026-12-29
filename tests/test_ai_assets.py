@@ -12,6 +12,7 @@ import io
 import json
 import sys
 import tarfile
+import zlib
 from pathlib import Path
 
 import pytest
@@ -122,6 +123,10 @@ class TestCatalog:
         monkeypatch.setattr(build_ai_assets, 'OUTPUT', tmp_path)
         for asset in assets.catalog():
             _, size, checksum = build_ai_assets.build(asset.name, asset.version)
+            # Python 3.14 and later use zlib-ng on Windows, which compresses the same
+            # content to other bytes than the zlib that built the catalog.
+            if hasattr(zlib, 'ZLIBNG_VERSION'):
+                continue
             assert (size, checksum) == (asset.size_bytes, asset.sha256), (
                 f'{asset.name} changed: run uv run python scripts/build_ai_assets.py --update'
             )

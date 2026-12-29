@@ -152,8 +152,49 @@ class Output:
 
         A canvas on the screen holds back anything written to standard output or standard
         error so it cannot corrupt the screen. Text you do not take is printed when the
-        canvas closes.
+        canvas closes. To know which stream each piece of text came from, use
+        [`take_captured_pieces`][xnano.devices.Output.take_captured_pieces].
         """
         canvas = self._canvas
         canvas._require_open()
         return canvas._host.call(lambda: canvas._runtime.take_captured_output())
+
+    def take_captured_pieces(self) -> list[_core.CapturedPiece]:
+        """
+        Return the same text as `take_captured`, in pieces that name their stream.
+
+        Use it to show printed text and errors differently, or to write each piece back to its
+        own stream later. The ``stream`` of a piece is ``'stdout'`` for ``print()``, and
+        ``'stderr'`` for warnings, errors and the default output of ``logging``. Pieces are in
+        the order they arrived, and both methods take from the same text.
+
+        Returns:
+            The pieces that arrived since the last call, each with its ``stream`` and ``text``.
+
+        Raises:
+            TerminalClosedError: The canvas is closed.
+
+        Examples:
+            ```python
+            import logging
+
+            import xnano
+
+            with xnano.open() as terminal:
+                printed = terminal.write('')
+                errors = terminal.write('', y=10, foreground='red')
+
+                @terminal.hook(on='tick', every=0.1)
+                def show_messages(context: xnano.Context) -> None:
+                    for piece in terminal.screen.output.take_captured_pieces():
+                        placement = errors if piece.stream == 'stderr' else printed
+                        placement.text += piece.text
+
+                print('ready')
+                logging.warning('the disk is almost full')
+                terminal.run(stop_on='q')
+            ```
+        """
+        canvas = self._canvas
+        canvas._require_open()
+        return canvas._host.call(lambda: canvas._runtime.take_captured_pieces())

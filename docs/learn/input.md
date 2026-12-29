@@ -401,6 +401,10 @@ Ends the loop. `terminal.run()` returns, and the canvas closes.
 </tag>
 </comments>
 
+If a hook never returns, the program cannot answer `ctrl+c`. Wait a second and
+press `ctrl+c` again. This ends the program at once, gives the terminal back and
+prints the text that was held back.
+
 ## End a run and keep the terminal
 
 A program with several steps needs `terminal.run()` to return while the
