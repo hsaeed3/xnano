@@ -222,7 +222,6 @@ def test_a_background_given_to_write_colors_every_cell_of_a_box(border, box_back
     with xnano.new(width=8, height=4) as canvas:
         canvas.screen.write(box, background='blue')
         rows = canvas.render(format='ansi').splitlines()[:3]
-        # Every cell of the box is blue: no other background appears in its rows.
-        assert all(row.startswith('\x1b[0;44m') for row in rows)
-        assert not any('41m' in row for row in rows)
-        assert all(row.count('\x1b[') == 3 for row in rows), rows
+        # One blue run of four cells on each row, so every cell of the box is blue.
+        lines = ['┌──┐', '│  │', '└──┘'] if border else ['    '] * 3
+        assert rows == [f'\x1b[0;44m{line}\x1b[0m    \x1b[0m' for line in lines]

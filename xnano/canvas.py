@@ -641,12 +641,15 @@ def _drop_replaced_background(
     if old is None or new is None:
         return
     replaced = _core.Cell(' ', background=old).background
-    for row in range(cells.height):
-        for column in range(cells.width):
-            if cells[column, row].background == replaced:
-                cells[column : column + 1, row : row + 1].update(
-                    _core.ApplyStyle(_core.Style(background='reset'))
-                )
+    backgrounds = [
+        cells[column, row].background
+        for row in range(cells.height)
+        for column in range(cells.width)
+    ]
+    cells.set_background_colors(
+        ['reset' if color == replaced else color for color in backgrounds],
+        width=cells.width,
+    )
 
 
 class Canvas(_Hooked[DepsT, StateT], _LookState, Generic[DepsT, StateT]):

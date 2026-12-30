@@ -71,7 +71,7 @@ cd my-app
     uv add xnano
     ```
 
-    Run your programs with `uv run python app.py`.
+    Run your programs with `uv run python your_program.py`.
 
 === "pip"
 
@@ -114,7 +114,7 @@ cd my-app
     pip install xnano
     ```
 
-    Run your programs with `python app.py`.
+    Run your programs with `python your_program.py`.
 
 ## 5. Run the xnano demo
 
@@ -153,8 +153,8 @@ xnano. Install only the extras that you use.
 | `pdf` | Reading PDF files with `xnano FILE` | `pip install "xnano[pdf]"` |
 | `ai` | Language models that work on a canvas (Python 3.11+) | `pip install "xnano[ai]"` |
 
-To install two extras together, write `pip install "xnano[image,audio]"`. With
-uv, write `uv add "xnano[image,audio]"`.
+With uv, write `uv add` in place of `pip install`. To install two extras
+together, name both: `pip install "xnano[image,audio]"`.
 
 If your program needs an extra that is not installed, xnano raises an
 `ImportError`. The message gives you the command that installs it.
@@ -176,7 +176,7 @@ If your program needs an extra that is not installed, xnano raises an
 | `venv` fails on Debian or Ubuntu | Run `sudo apt install python3-venv`. |
 | `No module named 'xnano'` | Turn on your virtual environment, or use `uv run`. |
 | The demo says the window is too small | Make the window larger. |
-| No sound plays | The computer has no sound device. See [Sound](going-further/sound.md). |
+| No sound plays | Make sure that the computer has a sound device. Linux also needs the ALSA library (`libasound`). See [Sound](going-further/sound.md). |
 
 Next: [Your First Program](first-program.md).
 

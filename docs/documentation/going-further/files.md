@@ -30,7 +30,7 @@ The viewer that the `xnano` command opens has these keys.
 | Key | Action |
 | --- | --- |
 | ++arrow-up++ ++arrow-down++ | Move one line |
-| ++space++ | Move one page |
+| ++space++ | Move one page. For a sound, play or stop it |
 | ++slash++ | Find text. `n` and `N` move between matches |
 | `o` | List the headings |
 | `r` | Show the source or the layout |

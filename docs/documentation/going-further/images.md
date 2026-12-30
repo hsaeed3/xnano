@@ -366,7 +366,7 @@ These methods count in pixels:
 | `resize(width, height)` | Changes the size |
 | `scale(0.5)` | Multiplies both sides |
 | `crop(left, top, width, height)` | Keeps one rectangle |
-| `focal_crop(width, height, scale=2.0)` | Scales the picture, then keeps the center. `left=` and `top=` choose a different part. |
+| `focal_crop(width, height, scale=1.0)` | Scales the picture, then keeps the center. `left=` and `top=` choose a different part. |
 | `fit_to_canvas(width, height)` | Adds a margin or cuts the edges, and does not scale |
 | `flatten((255, 255, 255))` | Replaces transparency with a color |
 | `quantize(16)` | Reduces the number of colors, from `2` to `256`. `should_dither=True` mixes them with dots. |

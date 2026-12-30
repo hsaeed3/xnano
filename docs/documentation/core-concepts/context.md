@@ -194,7 +194,7 @@ class Notes:
 
 
 def add_note(context: xnano.Context):
-    notes = context.root.state  # the object given with state=
+    notes = context.root.state  # the state of the canvas
     notes.count += 1
     context.screen.write(f'note {notes.count}')
 

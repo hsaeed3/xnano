@@ -852,6 +852,9 @@ class AudioDevice:
             identifier = self._play_on_loop(sound, volume, pan, at_beat)
             if identifier is not None:
                 handle._cancel = lambda: self._cancel_sound(identifier)
+                # remove() on another thread may have run before _cancel was set.
+                if handle._is_removed:
+                    self._cancel_sound(identifier)
 
         if canvas._host.is_on_loop():
             start()

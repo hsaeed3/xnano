@@ -348,18 +348,14 @@ xn-features {
     width: 100%;
 }
 
-/* The page's own text around the features: only its title, which the homepage keeps for its
-   outline but does not show. */
+/* The page's own text around the features: only its title, which names the page but is not
+   shown, because the hero has the heading. */
 .xn-home__text {
     max-width: var(--xn-reading);
 }
 
 .xn-home__text > h1:first-child {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+    display: none;
 }
 
 /* ── The example that runs in the browser ─────────────────────────────────────────── */

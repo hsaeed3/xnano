@@ -18,7 +18,7 @@ Every canvas has a **clock**. It counts the seconds since the canvas started.
 
 `every=` is a number of seconds. The [hook](input.md#hooks){data-preview} runs
 again each time they pass. `context.clock.elapsed_seconds` is the time since the
-program started.
+program started. It does not count the time that the clock was paused.
 
 <!-- @code-block name="docs-time-every" type="gif" height=3
 wait 4.2

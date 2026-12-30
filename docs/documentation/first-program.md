@@ -37,7 +37,7 @@ import xnano
 
 with xnano.new(width=32, height=2) as canvas:
     xnano.write('Water today', bold=True)
-    xnano.write('0 glasses')
+    xnano.write('glasses: 0')
     print(canvas.render(format='ansi'))
 ```
 
@@ -66,7 +66,7 @@ import xnano
 
 with xnano.open(height=4) as terminal:
     terminal.write('Water today', bold=True)
-    terminal.write('0 glasses')
+    terminal.write('glasses: 0')
     terminal.write('q quit', y='bottom', dim=True)
     terminal.run(stop_on='q')
 ```
@@ -101,7 +101,7 @@ import xnano
 
 @xnano.writable  # >> [component]
 def total():
-    return '0 glasses'
+    return 'glasses: 0'
 
 
 with xnano.open(height=4) as terminal:
@@ -151,7 +151,7 @@ class Water:
 
 @xnano.writable
 def total(context: xnano.Context) -> str:
-    return f'{context.root.state.glasses} glasses'  # >> [read]
+    return f'glasses: {context.root.state.glasses}'  # >> [read]
 
 
 with xnano.open(height=4, state=Water()) as terminal:
@@ -229,7 +229,7 @@ class Water:
 @xnano.renderable
 def tracker(context: xnano.Context) -> None:
     glasses = context.root.state.glasses
-    context.screen.write(f'{glasses} glasses')
+    context.screen.write(f'glasses: {glasses}')
     context.screen.write(Gauge(min(glasses / GOAL, 1.0)), width=32)  # >> [bar]
 
 
@@ -293,7 +293,7 @@ class Water:
 def tracker(context: xnano.Context) -> None:
     glasses = context.root.state.glasses
     if glasses < GOAL:
-        context.screen.write(f'{glasses} glasses')
+        context.screen.write(f'glasses: {glasses}')
     else:
         context.screen.write('Goal reached!', foreground='green')  # >> [done]
     context.screen.write(Gauge(min(glasses / GOAL, 1.0)), width=32)

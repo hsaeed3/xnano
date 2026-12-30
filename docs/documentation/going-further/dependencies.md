@@ -76,7 +76,8 @@ with xnano.open(height=1) as terminal:
 <!-- /@code-block-asset -->
 
 !!! note "Canvases in memory"
-    To use an `async def` hook on a canvas from `xnano.new()`, give
+    To use an `async def` hook on a canvas from `xnano.new()`, open the canvas
+    with `async with` inside an `async` function. Outside one, give
     `realtime=True` to `xnano.new()`.
 
 [`xnano.open_async()`][xnano.open_async]{data-preview} opens a terminal

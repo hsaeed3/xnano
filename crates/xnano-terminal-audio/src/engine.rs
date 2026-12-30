@@ -68,13 +68,16 @@ mod device {
         /// played again shares them instead of copying its samples once more.
         shared_frames: Vec<(Weak<[f32]>, Arc<[Frame]>)>,
         /// The sounds that wait for their beat, with the identifier that cancels each.
-        scheduled: Vec<(u64, StaticSoundHandle)>,
+        scheduled: Vec<(u64, u64, StaticSoundHandle)>,
         next_identifier: u64,
     }
 
-    /// Whether a sound that was given a beat has not started yet.
-    fn is_waiting(handle: &StaticSoundHandle) -> bool {
-        handle.position() == 0.0 && handle.state() != PlaybackState::Stopped
+    /// Whether a sound that waits for `beat` has not started yet. A sound starts when the
+    /// running clock reaches its beat, which is before its position first moves.
+    fn is_waiting(clock: &ClockHandle, beat: u64, handle: &StaticSoundHandle) -> bool {
+        handle.state() != PlaybackState::Stopped
+            && handle.position() == 0.0
+            && (!clock.ticking() || clock.time().ticks < beat)
     }
 
     impl Device {
@@ -168,12 +171,14 @@ mod device {
                 slice: None,
             };
             let handle = self.manager.play(sound).map_err(audio_error)?;
-            self.scheduled.retain(|(_, handle)| is_waiting(handle));
-            if at_beat.is_none() {
+            let clock = &self.clock;
+            self.scheduled
+                .retain(|(_, beat, handle)| is_waiting(clock, *beat, handle));
+            let Some(beat) = at_beat else {
                 return Ok(None);
-            }
+            };
             self.next_identifier += 1;
-            self.scheduled.push((self.next_identifier, handle));
+            self.scheduled.push((self.next_identifier, beat, handle));
             Ok(Some(self.next_identifier))
         }
 
@@ -182,10 +187,10 @@ mod device {
             if let Some(position) = self
                 .scheduled
                 .iter()
-                .position(|(scheduled, _)| *scheduled == identifier)
+                .position(|(scheduled, _, _)| *scheduled == identifier)
             {
-                let (_, mut handle) = self.scheduled.remove(position);
-                if is_waiting(&handle) {
+                let (_, beat, mut handle) = self.scheduled.remove(position);
+                if is_waiting(&self.clock, beat, &handle) {
                     handle.stop(IMMEDIATE);
                 }
             }

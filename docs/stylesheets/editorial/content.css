@@ -333,7 +333,7 @@
     text-decoration: none;
 }
 
-.md-typeset .highlight:not(:has(pre > code > span:nth-of-type(2))) [data-linenos]::before {
+.md-typeset .highlight:not(:has(pre > code > span[id^="__span-"] ~ span[id^="__span-"])) [data-linenos]::before {
     display: none;
 }
 
