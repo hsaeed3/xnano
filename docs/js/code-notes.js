@@ -35,12 +35,15 @@
 //   such as #5a85ff. A definition inside a colored tag takes the tag's color unless it has
 //   its own.
 //
-// Nothing is shown until it is asked for. While the pointer (or the keyboard focus) is on a
-// marked line, a tooltip under it shows the note, with its tag's definitions; on a defined
-// term, it shows the term's definition, and every place the term appears is underlined. The
-// tooltip closes as soon as the code is left. On a phone, a tap pins it open and another tap,
-// or a tap elsewhere, closes it. The markers are removed, so copying a block copies
-// clean code. The markdown extension in scripts/docs_markdown keeps these elements whole.
+// The line numbers of each run of lines a note explains sit on one rounded pill tinted with
+// the note's color, so a reader sees at a glance which lines have a note while the code itself
+// stays plain. Pointing at a marked line deepens its note's pills and lays a faint wash across
+// its lines. A click on a marked line (or Enter on it) opens the note right under the run,
+// moving the code below it down, and another click closes it; Escape closes every note of the
+// block. A defined term shows its definition in a tooltip while the pointer or the focus is
+// on it (a tap pins it on a phone), and every place the term appears is underlined. The
+// `# >> [name]` comments are removed, so copying a block copies clean code. The markdown
+// extension in scripts/docs_markdown keeps these elements whole.
 // Works on highlighted blocks and on any element marked `data-xn-code` whose lines are
 // wrapped in `span[id^="__span-"]`.
 (function () {
@@ -250,8 +253,9 @@
         });
     }
 
-    // Definitions as a list: each term in code and its kind in a word, then what it is.
-    function buildDefinitions(definitions) {
+    // Definitions as a list: each term in code and its kind in a word, then what it is. A copy
+    // leaves the definitions' own content where it is, for a second place that shows them.
+    function buildDefinitions(definitions, isCopy = false) {
         const list = document.createElement("dl");
         list.className = "xn-definitions";
         definitions.forEach((definition) => {
@@ -270,14 +274,15 @@
                 term.append(" ", kind);
             }
             const description = document.createElement("dd");
-            description.append(...definition.content);
+            description.append(...definition.content.map((node) => (isCopy ? node.cloneNode(true) : node)));
             entry.append(term, description);
             list.appendChild(entry);
         });
         return list;
     }
 
-    // The box around a line's code, from its first to its last visible character.
+    // The box around a line's code, from its first to its last visible character, or null for
+    // a blank line.
     function codeExtent(line) {
         const nodes = textNodes(line).filter((node) => node.textContent.trim());
         if (!nodes.length) return null;
@@ -287,6 +292,16 @@
         range.setStart(first, first.textContent.search(/\S/));
         range.setEnd(last, last.textContent.replace(/\s+$/, "").length);
         return range.getBoundingClientRect();
+    }
+
+    // A note's lines as runs of consecutive lines: [[line, ...], ...].
+    function splitRuns(lines) {
+        const runs = [];
+        lines.forEach(({ element, number }, index) => {
+            if (index > 0 && number === lines[index - 1].number + 1) runs[runs.length - 1].push(element);
+            else runs.push([element]);
+        });
+        return runs;
     }
 
     function enhance(block) {
@@ -328,41 +343,66 @@
         });
 
         block.classList.add("xn-noted");
+        const under = document.createElement("div");
+        under.className = "xn-notes xn-notes--under";
         const layer = document.createElement("div");
         layer.className = "xn-notes";
-        block.appendChild(layer);
+        block.append(under, layer);
         const tooltip = document.createElement("div");
         tooltip.className = "xn-tooltip";
         tooltip.id = `xn-tooltip-${++sequence}`;
         tooltip.setAttribute("role", "tooltip");
 
-        // What each note shows, built once: its text, then its own definitions. Each marked
-        // line gets a hairline in the margin and a quiet wash behind its code while open.
+        // Each note: a panel with its text and its own definitions, and for every run of its
+        // lines a box behind the run and an empty gap after it, which opens to the panel's
+        // height when the note is open there. The first line of a run takes the focus and acts
+        // as the run's button.
         const entries = notes.map((note, index) => {
             const tag = tags.get(note.name);
-            const content = document.createElement("div");
-            content.className = "xn-tooltip__note";
-            content.append(...tag.content);
-            if (tag.definitions.length) content.appendChild(buildDefinitions(tag.definitions));
-            linkMentions(content, [...tag.definitions, ...definitions]);
-            const marked = note.lines.map(({ element }) => {
-                element.dataset.xnNote = String(index);
-                element.tabIndex = 0;
-                const rule = document.createElement("div");
-                rule.className = "xn-note__rule";
-                const wash = document.createElement("div");
-                wash.className = "xn-note__wash";
-                [rule, wash].forEach((part) => {
-                    if (tag.color) part.style.setProperty("--xn-note-color", tag.color);
-                    layer.appendChild(part);
+            const panel = document.createElement("div");
+            panel.className = "xn-note__panel";
+            panel.id = `xn-note-${++sequence}`;
+            panel.dataset.xnNote = String(index);
+            panel.setAttribute("role", "region");
+            panel.setAttribute("aria-label", `Note ${index + 1}`);
+            panel.append(...tag.content);
+            if (tag.definitions.length) panel.appendChild(buildDefinitions(tag.definitions));
+            linkMentions(panel, [...tag.definitions, ...definitions]);
+            const colored = [panel];
+            const runs = splitRuns(note.lines).map((lines, runIndex) => {
+                const box = document.createElement("div");
+                box.className = "xn-note__box";
+                const gap = document.createElement("span");
+                gap.className = "xn-note__gap";
+                gap.setAttribute("aria-hidden", "true");
+                lines[lines.length - 1].after(gap);
+                lines.forEach((line, lineIndex) => {
+                    line.dataset.xnNote = String(index);
+                    line.dataset.xnRun = String(runIndex);
+                    line.classList.add("xn-noted-line");
+                    line.classList.toggle("xn-run-first", lineIndex === 0);
+                    line.classList.toggle("xn-run-last", lineIndex === lines.length - 1);
                 });
-                return { line: element, rule, wash };
+                const head = lines[0];
+                head.tabIndex = 0;
+                head.setAttribute("role", "button");
+                head.setAttribute("aria-expanded", "false");
+                head.setAttribute("aria-controls", panel.id);
+                under.appendChild(box);
+                colored.push(box, ...lines);
+                return { lines, head, box, gap };
             });
-            return { note, tag, content, marked };
+            layer.appendChild(panel);
+            if (tag.color) colored.forEach((element) => element.style.setProperty("--xn-note-color", tag.color));
+            return { panel, runs, open: -1 };
         });
-        const blockDefinitions = new Map(
-            definitions.map((definition) => {
-                const list = buildDefinitions([definition]);
+
+        // Every definition as it shows in a tooltip: a tag's own definitions are also in its
+        // panel, so their tooltip shows a copy.
+        const ownDefinitions = new Set(notes.flatMap((note) => tags.get(note.name).definitions));
+        const termDefinitions = new Map(
+            [...ownDefinitions, ...definitions].map((definition) => {
+                const list = buildDefinitions([definition], ownDefinitions.has(definition));
                 linkMentions(list, definitions);
                 return [definition.id, list];
             }),
@@ -380,132 +420,202 @@
             );
         };
 
-        // The tooltip sits just below what it explains, or just above it when the screen has no
-        // room below, and stays inside the block's width.
-        // A line's note opens below the last line of its run (above the first, when it opens
-        // upward), so it never covers the lines it explains.
-        const anchorBox = (anchor) => {
-            if (anchor.classList.contains("xn-term")) return anchor.getBoundingClientRect();
-            const start = codeExtent(anchor) || anchor.getBoundingClientRect();
-            const entry = entries[Number(anchor.dataset.xnNote)];
-            if (!entry) return start;
-            const numbers = entry.note.lines.map(({ number }) => number);
-            const index = entry.note.lines.findIndex(({ element }) => element === anchor);
-            let first = index;
-            let last = index;
-            while (first > 0 && numbers[first - 1] === numbers[first] - 1) first -= 1;
-            while (last < numbers.length - 1 && numbers[last + 1] === numbers[last] + 1) last += 1;
-            const top = entry.note.lines[first].element.getBoundingClientRect().top;
-            const bottom = entry.note.lines[last].element.getBoundingClientRect().bottom;
-            return { left: start.left, width: start.width, top, bottom };
+        const setHovered = (noteIndex) => {
+            entries.forEach((entry, index) =>
+                entry.runs.forEach(({ lines, box }) =>
+                    [box, ...lines].forEach((element) => element.classList.toggle("is-hovered", index === noteIndex)),
+                ),
+            );
         };
 
+        // The space an open panel takes in the code: its height and the margins around it.
+        const panelSpace = (panel) => {
+            const style = getComputedStyle(panel);
+            return panel.offsetHeight + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
+        };
+
+        // Where a run's code is, with a little room around it, inside the visible part of the
+        // code: its left and right edges in the page, or null for blank lines.
+        const runEdges = (run) => {
+            const extents = run.lines.map(codeExtent).filter(Boolean);
+            if (!extents.length) return null;
+            const view = code.getBoundingClientRect();
+            const room = parseFloat(getComputedStyle(block).getPropertyValue("--xn-note-room")) || 6;
+            const left = Math.max(view.left + 2, Math.min(...extents.map((extent) => extent.left)) - room);
+            const right = Math.min(view.right - 2, Math.max(...extents.map((extent) => extent.right)) + room);
+            return right > left ? { left, right } : null;
+        };
+
+        // An open note's panel first takes the left edge of its run's code, so its height is
+        // measured at its real width; then its gap makes room for it under the run, and every
+        // wash follows its lines across the whole width of the code.
+        const place = () => {
+            entries.forEach((entry) => {
+                if (entry.open < 0) return;
+                const edges = runEdges(entry.runs[entry.open]);
+                const origin = block.getBoundingClientRect();
+                entry.panel.style.left = `${(edges ? edges.left : code.getBoundingClientRect().left) - origin.left}px`;
+                entry.runs[entry.open].gap.style.height = `${panelSpace(entry.panel)}px`;
+            });
+            const origin = block.getBoundingClientRect();
+            entries.forEach((entry) => {
+                const view = code.getBoundingClientRect();
+                entry.runs.forEach((run, runIndex) => {
+                    const first = run.lines[0].getBoundingClientRect();
+                    const last = run.lines[run.lines.length - 1].getBoundingClientRect();
+                    run.box.style.left = `${view.left - origin.left}px`;
+                    run.box.style.width = `${view.width}px`;
+                    run.box.style.top = `${first.top - origin.top}px`;
+                    run.box.style.height = `${last.bottom - first.top}px`;
+                    if (entry.open === runIndex) entry.panel.style.top = `${last.bottom - origin.top}px`;
+                });
+            });
+            if (shown && tooltip.classList.contains("is-open")) placeTooltip(shown.anchor);
+        };
+
+        // Open a note under one of its runs, or close it when it is already open there. The
+        // run keeps its place on the screen: only the code below it moves.
+        const toggle = (noteIndex, runIndex) => {
+            const entry = entries[noteIndex];
+            const steady = entry.runs[runIndex].lines[0];
+            const before = steady.getBoundingClientRect().top;
+            const isOpening = entry.open !== runIndex;
+            if (entry.open >= 0) entry.runs[entry.open].gap.style.height = "";
+            entry.open = isOpening ? runIndex : -1;
+            entry.panel.classList.toggle("is-open", isOpening);
+            entry.runs.forEach(({ lines, head, box }) => {
+                head.setAttribute("aria-expanded", String(isOpening));
+                box.classList.toggle("is-open", isOpening);
+                lines.forEach((line) => line.classList.toggle("xn-note-open", isOpening));
+            });
+            place();
+            const shift = steady.getBoundingClientRect().top - before;
+            if (Math.abs(shift) >= 1) window.scrollBy(0, shift);
+        };
+
+        const closeAll = () => {
+            entries.forEach((entry, index) => {
+                if (entry.open >= 0) toggle(index, entry.open);
+            });
+        };
+
+        // The tooltip sits just below the term, or just above it when the screen has no room
+        // below, and stays inside the block's width.
         const placeTooltip = (anchor) => {
             const origin = block.getBoundingClientRect();
-            const target = anchorBox(anchor);
-            tooltip.style.maxWidth = `${Math.max(200, Math.min(420, origin.width - 24))}px`;
+            const target = anchor.getBoundingClientRect();
+            tooltip.style.maxWidth = `${Math.max(200, Math.min(380, origin.width - 24))}px`;
             const width = tooltip.offsetWidth;
             const height = tooltip.offsetHeight;
             const left = Math.max(12, Math.min(target.left - origin.left, origin.width - width - 12));
-            const isAbove = target.bottom + 8 + height > window.innerHeight && target.top - 8 - height > 0;
+            const isAbove = target.bottom + 6 + height > window.innerHeight && target.top - 6 - height > 0;
             tooltip.style.left = `${left}px`;
-            tooltip.style.top = `${isAbove ? target.top - origin.top - 8 - height : target.bottom - origin.top + 8}px`;
+            tooltip.style.top = `${isAbove ? target.top - origin.top - 6 - height : target.bottom - origin.top + 6}px`;
         };
 
-        // What is shown: a note (by index), a term (by id) and the code it belongs to, or null.
-        // The tooltip only describes the code under the pointer or the focus: it never takes the
-        // pointer itself, and it closes as soon as that code is left.
+        // The term whose definition is shown, as { term, anchor }, or null. The tooltip never
+        // takes the pointer itself, and it closes as soon as the term is left.
         let shown = null;
         let pinned = null;
 
-        const show = (state) => {
-            const isSame =
-                state && shown && state.note === shown.note && state.term === shown.term && state.anchor === shown.anchor;
-            if (isSame || (!state && !shown)) return;
+        const showTerm = (state) => {
+            if (state && shown && state.anchor === shown.anchor) return;
+            if (!state && !shown) return;
             if (shown) shown.anchor.removeAttribute("aria-describedby");
             shown = state;
-            entries.forEach((entry, index) => {
-                const isOpen = state !== null && state.note === index;
-                entry.marked.forEach(({ line, rule, wash }) => {
-                    rule.classList.toggle("is-active", isOpen);
-                    wash.classList.toggle("is-active", isOpen);
-                    line.classList.toggle("xn-note-open", isOpen);
-                });
-            });
             highlight(state ? state.term : null);
-            const parts = [];
-            if (state && state.note >= 0) parts.push(entries[state.note].content);
-            const own = state && state.note >= 0 ? entries[state.note].tag.definitions : [];
-            if (state && state.term && blockDefinitions.has(state.term) && !own.some((definition) => definition.id === state.term)) {
-                parts.push(blockDefinitions.get(state.term));
-            }
-            if (!parts.length) {
+            if (!state || !termDefinitions.has(state.term)) {
                 tooltip.classList.remove("is-open");
                 return;
             }
-            tooltip.replaceChildren(...parts);
+            tooltip.replaceChildren(termDefinitions.get(state.term));
             placeTooltip(state.anchor);
             state.anchor.setAttribute("aria-describedby", tooltip.id);
             tooltip.classList.add("is-open");
         };
 
-        const stateAt = (target) => {
-            const line = target.closest("[data-xn-note]");
+        const termAt = (target) => {
             const term = target.closest(".xn-term");
-            if (!line && !term) return null;
-            const note = line ? Number(line.dataset.xnNote) : -1;
-            return { note, term: term ? term.dataset.xnTerm : null, anchor: term || line };
+            return term ? { term: term.dataset.xnTerm, anchor: term } : null;
+        };
+
+        const noteAt = (target) => {
+            const element = target.closest("[data-xn-note]");
+            return element ? Number(element.dataset.xnNote) : null;
+        };
+
+        const runOf = (target) => {
+            const line = target.closest("[data-xn-run]");
+            return line ? entries[Number(line.dataset.xnNote)].runs[Number(line.dataset.xnRun)] : null;
         };
 
         const isTouch = () => window.matchMedia("(hover: none)").matches;
 
-        code.addEventListener("mouseover", (event) => {
-            if (!isTouch()) show(stateAt(event.target) || pinned);
+        block.addEventListener("mouseover", (event) => {
+            setHovered(noteAt(event.target));
+            if (!isTouch()) showTerm(termAt(event.target) || pinned);
         });
-        code.addEventListener("mouseleave", () => show(pinned));
-        code.addEventListener("focusin", (event) => show(stateAt(event.target)));
-        code.addEventListener("focusout", () => show(pinned));
+        block.addEventListener("mouseleave", () => {
+            setHovered(null);
+            showTerm(pinned);
+        });
+        block.addEventListener("focusin", (event) => {
+            setHovered(noteAt(event.target));
+            const run = runOf(event.target);
+            if (run && event.target === run.head) run.box.classList.add("is-focused");
+            showTerm(termAt(event.target));
+        });
+        block.addEventListener("focusout", (event) => {
+            setHovered(null);
+            const run = runOf(event.target);
+            if (run) run.box.classList.remove("is-focused");
+            showTerm(pinned);
+        });
+        // On a marked line, its number opens the note instead of leading to the line. The click
+        // is taken on its way down, before the theme's own handling of line links moves the page.
+        block.addEventListener(
+            "click",
+            (event) => {
+                const number = event.target.closest("a[href*='#__codelineno']");
+                const line = number && number.closest("[data-xn-run]");
+                if (!line) return;
+                event.preventDefault();
+                event.stopPropagation();
+                toggle(Number(line.dataset.xnNote), Number(line.dataset.xnRun));
+            },
+            true,
+        );
         code.addEventListener("click", (event) => {
-            if (!isTouch()) return;
-            const state = stateAt(event.target);
-            const isSame = state && pinned && state.note === pinned.note && state.term === pinned.term;
-            pinned = isSame ? null : state;
-            show(pinned);
+            // Selecting code to copy it never opens a note.
+            if (String(window.getSelection())) return;
+            const term = termAt(event.target);
+            if (term && isTouch()) {
+                pinned = pinned && pinned.anchor === term.anchor ? null : term;
+                showTerm(pinned);
+                return;
+            }
+            const line = event.target.closest("[data-xn-run]");
+            if (line) toggle(Number(line.dataset.xnNote), Number(line.dataset.xnRun));
         });
         document.addEventListener("click", (event) => {
             if (pinned && !block.contains(event.target)) {
                 pinned = null;
-                show(null);
+                showTerm(null);
             }
         });
         block.addEventListener("keydown", (event) => {
-            if (event.key !== "Escape") return;
-            pinned = null;
-            show(null);
+            if (event.key === "Escape") {
+                pinned = null;
+                showTerm(null);
+                closeAll();
+                return;
+            }
+            if (event.key !== "Enter" && event.key !== " ") return;
+            const run = runOf(event.target);
+            if (!run || event.target !== run.head) return;
+            event.preventDefault();
+            toggle(Number(run.head.dataset.xnNote), Number(run.head.dataset.xnRun));
         });
-
-        // A wash covers its line's code where the code is visible, never past the block.
-        const place = () => {
-            const origin = block.getBoundingClientRect();
-            const view = code.getBoundingClientRect();
-            entries.forEach((entry) => {
-                entry.marked.forEach(({ line, rule, wash }) => {
-                    const box = line.getBoundingClientRect();
-                    rule.style.top = `${box.top - origin.top}px`;
-                    rule.style.height = `${box.height}px`;
-                    const extent = codeExtent(line);
-                    const left = extent ? Math.max(extent.left - 3, view.left) : 0;
-                    const right = extent ? Math.min(extent.right + 3, view.right) : 0;
-                    wash.style.display = right > left ? "" : "none";
-                    if (right <= left) return;
-                    wash.style.left = `${left - origin.left}px`;
-                    wash.style.top = `${box.top - origin.top}px`;
-                    wash.style.width = `${right - left}px`;
-                    wash.style.height = `${box.height}px`;
-                });
-            });
-            if (shown && tooltip.classList.contains("is-open")) placeTooltip(shown.anchor);
-        };
 
         code.addEventListener("scroll", place, { passive: true });
         if (typeof ResizeObserver !== "undefined") new ResizeObserver(place).observe(block);

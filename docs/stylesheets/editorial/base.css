@@ -5,12 +5,42 @@
   shared by every link, and the construction marks the layouts reuse.
 */
 
-/* Strictly rectangular: nothing the theme draws is rounded, except the true circles that
-   opt back in with `.xn-circle`. */
+/* Square by default: rules, dividers and the pieces inside a box keep sharp corners, and the
+   theme's own rounding gives way. */
 *,
 *::before,
 *::after {
     border-radius: 0 !important;
+}
+
+/* A box that stands on its own takes one small radius: buttons, fields, code, tables,
+   callouts, tooltips and the rows of the index. True circles opt in with `.xn-circle`. */
+.xn-button,
+.xn-header__link,
+.xn-header .md-search__button,
+.xn-header .md-search__button::after,
+.xn-header__action,
+.md-search__form,
+.md-top,
+.md-sidebar--primary .md-nav__link,
+.md-sidebar--primary .md-nav__link > svg:first-child,
+.md-typeset :not(pre) > code,
+.md-typeset kbd,
+.xn-note__box,
+.xn-note__panel,
+.md-typeset table:not([class]),
+.md-typeset .grid.cards > ul > li,
+.md-typeset .grid > .card,
+.md-typeset :is(.admonition, details),
+.md-typeset .doc-symbol,
+.md-typeset .md-annotation__index::after,
+.md-tooltip2__inner,
+.xn-tooltip,
+.xn-terminal,
+.md-typeset .xn-spread__figure,
+.md-typeset a.xn-index__entry,
+.md-footer__link {
+    border-radius: var(--xn-radius) !important;
 }
 
 .xn-circle,
@@ -33,6 +63,9 @@ body {
     background-size: var(--xn-grid) var(--xn-grid);
     color: var(--xn-ink);
     font-family: var(--xn-font-text);
+    /* Every Geist Pixel title on the site inherits the pixel shape; other faces have no such
+       axis and ignore it. */
+    font-variation-settings: "ELSH" var(--xn-pixel-shape);
     -webkit-font-smoothing: antialiased;
 }
 
@@ -64,8 +97,7 @@ body {
 
 /* ── The underline: drawn like a construction line, never jumping ─────────────────────── */
 .xn-underline,
-.md-nav__link .md-ellipsis,
-.xn-header__link {
+.md-nav__link .md-ellipsis {
     background-image: linear-gradient(var(--xn-underline-color, currentColor), var(--xn-underline-color, currentColor));
     background-position: 0 100%;
     background-repeat: no-repeat;
@@ -79,9 +111,7 @@ body {
 
 :is(a, label):hover > .xn-underline,
 a.xn-underline:hover,
-.md-nav__link:hover .md-ellipsis,
-.xn-header__link:hover,
-.xn-header__link:focus-visible {
+.md-nav__link:hover .md-ellipsis {
     background-size: 100% var(--xn-rule);
 }
 
@@ -109,10 +139,10 @@ a.xn-underline:hover,
     text-decoration: none;
 }
 
-/* ── Micro-labels: the technical monospace voice ────────────────────────────────────── */
+/* ── Micro-labels: the interface's pixel voice ────────────────────────────────────── */
 .xn-label {
     color: var(--xn-ink-2);
-    font-family: var(--xn-font-mono);
+    font-family: var(--xn-font-pixel);
     font-size: var(--xn-size-label);
     font-weight: 400;
     letter-spacing: 0.14em;
@@ -196,7 +226,7 @@ a.xn-underline:hover,
     border-bottom: var(--xn-rule) solid var(--xn-rule-strong);
 }
 
-/* ── Controls: square, outlined, quiet ─────────────────────────────────────────────── */
+/* ── Controls: outlined and quiet ──────────────────────────────────────────────────── */
 .xn-button {
     display: inline-flex;
     align-items: center;
@@ -205,7 +235,7 @@ a.xn-underline:hover,
     border: var(--xn-rule) solid var(--xn-rule-strong);
     background: transparent;
     color: var(--xn-ink);
-    font-family: var(--xn-font-mono);
+    font-family: var(--xn-font-pixel);
     font-size: 0.62rem;
     letter-spacing: 0.02em;
     text-decoration: none;

@@ -29,7 +29,9 @@ config:
       - small
       - source
       - strong
+      - sub
       - summary
+      - sup
       - tag
 # HISTORY.md is generated from the published GitHub release notes by
 # scripts/history.py, so it keeps their formatting.

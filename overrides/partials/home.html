@@ -1,39 +1,31 @@
 {#-
-  The top of the homepage: the constructed wordmark, then the statement and its actions. The
-  features of docs/index.md follow it, then partials/home-examples.html.
+  The top of the homepage: what xnano is and where to start, beside a panel with the command
+  that runs its demo. The star (js/mascot.js) stands on the panel. The features of
+  docs/index.md follow, then partials/home-examples.html.
 -#}
-  <section class="xn-hero" aria-label="xnano">
-    <div class="xn-rule">
-      <span class="xn-label">01</span>
-      <span class="xn-label">Introduction</span>
-    </div>
-    <p class="xn-label xn-hero__kicker">A really fun terminal experience</p>
-    <div class="xn-construct">
-      <div class="xn-construct__frame" aria-hidden="true">
-        <span class="xn-construct__corner xn-construct__corner--top-left"></span>
-        <span class="xn-construct__corner xn-construct__corner--top-right"></span>
-        <span class="xn-construct__corner xn-construct__corner--bottom-left"></span>
-        <span class="xn-construct__corner xn-construct__corner--bottom-right"></span>
-        <span class="xn-construct__guide xn-construct__guide--top"></span>
-        <span class="xn-construct__guide xn-construct__guide--bottom"></span>
-        <span class="xn-construct__guide xn-construct__guide--left"></span>
-        <span class="xn-construct__guide xn-construct__guide--right"></span>
-        <span class="xn-construct__height"><span data-xn-measure="height">&nbsp;</span></span>
-        <span class="xn-construct__width"><span data-xn-measure="width">&nbsp;</span></span>
-        <span class="xn-construct__word">xnano</span>
-      </div>
-    </div>
-  </section>
-
-  <section class="xn-split">
-    <span class="xn-registration xn-split__mark xn-split__mark--left" aria-hidden="true"><span></span></span>
-    <div class="xn-split__statement">
-      <p class="xn-statement">An <em>extremely nano</em> terminal experience for Python, built on <a class="xn-plain xn-underline" href="https://ratatui.rs/">ratatui</a>.</p>
+  <section class="xn-hero" aria-labelledby="xn-hero-title">
+    <div class="xn-hero__text">
+      <h1 class="xn-hero__title" id="xn-hero-title">Make <span class="xn-glitch" data-text="extremely nano">extremely nano</span> terminal apps</h1>
+      <p class="xn-hero__lead">xnano is a Python library for terminal programs, built on <a href="https://ratatui.rs/">ratatui</a>. It draws text, widgets and images, plays sound, and runs your functions on key presses, mouse events and timers.</p>
       <div class="xn-actions">
-        <a class="xn-button xn-button--primary" href="{{ 'learn/' | url }}">Get Started <span class="xn-arrow" aria-hidden="true">&nearr;</span></a>
-        <a class="xn-button" href="{{ config.repo_url }}#core-features--examples">View Examples</a>
+        <a class="xn-button xn-button--primary" href="{{ 'documentation/overview/' | url }}">Get Started <span class="xn-arrow" aria-hidden="true">&nearr;</span></a>
+        <a class="xn-button" href="{{ config.repo_url }}-examples">View Examples</a>
       </div>
-      <p class="xn-label xn-meta">Python <span>/</span> Open source <span>/</span> Cross platform</p>
     </div>
-    <span class="xn-registration xn-split__mark xn-split__mark--right" aria-hidden="true"><span></span></span>
+    <div class="xn-hero__demo">
+      <span class="xn-mascot xn-hero__mascot" data-xn-mascot aria-hidden="true"></span>
+      <div class="xn-demo">
+        <div class="xn-command">
+          <p class="xn-command__title">Run the demo</p>
+          <p class="xn-command__text">This command uses <a href="https://docs.astral.sh/uv/">uv</a> to download xnano and start its demo.</p>
+          <div class="xn-command__line">
+            <span class="xn-command__prompt" aria-hidden="true">&#x276F;</span>
+            <code>uvx xnano</code>
+            <button class="xn-command__copy" type="button" title="Copy to clipboard" aria-label="Copy uvx xnano" data-clipboard-text="uvx xnano">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </section>

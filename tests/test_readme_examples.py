@@ -16,6 +16,8 @@ import os
 import pathlib
 import re
 import sys
+import textwrap
+import types
 
 import pytest
 
@@ -26,8 +28,12 @@ REPOSITORY = pathlib.Path(__file__).resolve().parent.parent
 PAGES = (
     REPOSITORY / 'README.md',
     REPOSITORY / 'docs' / 'index.md',
+    *sorted((REPOSITORY / 'docs' / 'documentation').rglob('*.md')),
 )
-BLOCK = re.compile(r'^```(?:python|pyodide[^\n]*)\n(.*?)^```', re.MULTILINE | re.DOTALL)
+BLOCK = re.compile(
+    r'^ *```(?:python(?: [^\n]*)?|pyodide[^\n]*)\n(.*?)^ *```',
+    re.MULTILINE | re.DOTALL,
+)
 HOMEPAGE_EXAMPLE = re.compile(
     r'^<!-- xn-hero-example -->\n+```pyodide[^\n]*\n(.*?)^```', re.MULTILINE | re.DOTALL
 )
@@ -41,12 +47,20 @@ def blocks() -> list[tuple[str, int, str]]:
         text = page.read_text(encoding='utf-8')
         for number, match in enumerate(BLOCK.finditer(text), 1):
             found.append(
-                (page.relative_to(REPOSITORY).as_posix(), number, match.group(1))
+                (
+                    page.relative_to(REPOSITORY).as_posix(),
+                    number,
+                    textwrap.dedent(match.group(1)),  # a block inside a tab is indented
+                )
             )
     return found
 
 
 CASES = blocks()
+NAMED_FILE = re.compile(
+    r'^```python title="(\w+)\.py"[^\n]*\n(.*?)^```', re.MULTILINE | re.DOTALL
+)
+"""A block that a page tells the reader to save under a file name."""
 
 
 def test_the_readme_has_examples():
@@ -59,7 +73,13 @@ def test_the_readme_has_examples():
     CASES,
     ids=[f'{name}-{number}' for name, number, _ in CASES],
 )
-def test_a_block_runs(name, number, source, monkeypatch, capsys):
+def test_a_block_runs(name, number, source, monkeypatch, capsys, tmp_path):
+    # A later block of a page can import a file that an earlier block of it names.
+    page = (REPOSITORY / name).read_text(encoding='utf-8')
+    for file_name, saved in NAMED_FILE.findall(page):
+        (tmp_path / f'{file_name}.py').write_text(saved, encoding='utf-8')
+        monkeypatch.delitem(sys.modules, file_name, raising=False)
+    monkeypatch.syspath_prepend(str(tmp_path))
     if 'xnano.ai' in source:
         # `xnano.ai` needs the `ai` extra, which needs Python 3.11 or newer.
         if sys.version_info < (3, 11):
@@ -96,12 +116,15 @@ def test_a_block_runs(name, number, source, monkeypatch, capsys):
     monkeypatch.setattr(xnano, 'iter', five_screenless_frames)
     monkeypatch.setattr(Canvas, 'open', stay_on_the_canvas)
     monkeypatch.setattr(Canvas, 'run', move_five_frames)
+    # `@dataclass` looks its class's module up in `sys.modules`, so the block gets one.
+    module = types.ModuleType('__docs__')
+    monkeypatch.setitem(sys.modules, '__docs__', module)
     # `xnano.new()` makes its canvas the active one until it is closed, so each block runs in a
     # context of its own: a canvas a block leaves open never reaches the tests after it.
     contextvars.copy_context().run(
         exec,
         compile(source, f'{name} block {number}', 'exec'),
-        {'__name__': '__docs__'},
+        module.__dict__,
     )
     capsys.readouterr()
 

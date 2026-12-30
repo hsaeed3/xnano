@@ -7,30 +7,68 @@
 */
 @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Geist+Pixel:ELSH@1..80&display=swap");
 
+/* The code face: Anthrosevka Mono (OFL-1.1, github.com/nanxstats/anthrosevka), served from
+   its v0.4.0 release by jsDelivr. A browser downloads only the styles a page uses. */
+@font-face {
+    font-family: "Anthrosevka Mono";
+    src: url("https://cdn.jsdelivr.net/gh/nanxstats/anthrosevka@v0.4.0/docs/fonts/AnthrosevkaMono-Regular.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Anthrosevka Mono";
+    src: url("https://cdn.jsdelivr.net/gh/nanxstats/anthrosevka@v0.4.0/docs/fonts/AnthrosevkaMono-Bold.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Anthrosevka Mono";
+    src: url("https://cdn.jsdelivr.net/gh/nanxstats/anthrosevka@v0.4.0/docs/fonts/AnthrosevkaMono-Italic.woff2") format("woff2");
+    font-style: italic;
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Anthrosevka Mono";
+    src: url("https://cdn.jsdelivr.net/gh/nanxstats/anthrosevka@v0.4.0/docs/fonts/AnthrosevkaMono-BoldItalic.woff2") format("woff2");
+    font-style: italic;
+    font-weight: 700;
+    font-display: swap;
+}
+
 :root {
-    /* Typography: an editorial serif, a functional sans and a technical mono. */
+    /* Typography, one face for each job: the serif for titles and headings, the sans for
+       reading, the mono for code and keys, and Geist Pixel for the interface itself, that
+       is the wordmark, navigation, buttons, labels and numbers. */
     --xn-font-display: "IBM Plex Serif", "Iowan Old Style", Georgia, serif;
     --xn-font-text: var(--md-text-font, "Geist"), "Helvetica Neue", Arial, sans-serif;
-    --xn-font-mono: var(--md-code-font, "Geist Mono"), "SFMono-Regular", Menlo, monospace;
+    --xn-font-mono: "Anthrosevka Mono", var(--md-code-font, "Geist Mono"), "SFMono-Regular", Menlo, monospace;
     --xn-font-index: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
     --xn-font-pixel: "Geist Pixel", var(--xn-font-mono);
     /* Geist Pixel draws its pixels in the shape its ELSH axis names: 1 square, 20 circle,
        40 grid, 60 triangle, 80 line. */
     --xn-pixel-shape: 1;
 
-    /* Scale: oversized display type against small technical labels. */
-    --xn-size-wordmark: clamp(5rem, 16vw, 12.5rem);
-    --xn-size-editorial: clamp(2.8rem, 6.4vw, 5.6rem);
+    /* Scale: titles and headings in steps, against small technical labels. */
     --xn-size-numeral: clamp(4.2rem, 8vw, 7.4rem);
-    --xn-size-title: clamp(2.4rem, 4.4vw, 4.2rem);
-    --xn-size-section: clamp(1.4rem, 2.1vw, 1.8rem);
-    --xn-size-body: 0.84rem;
+    --xn-size-title: clamp(1.6rem, 2.6vw, 2rem);
+    --xn-size-section: clamp(1.15rem, 1.8vw, 1.4rem);
+    --xn-size-body: 0.75rem;
     --xn-size-label: 0.54rem;
 
     /* The publication grid: a reading measure and a wider exhibit measure. */
     --xn-reading: 34rem;
     --xn-exhibit: 40rem;
     --xn-gutter: 1.5rem;
+    /* The index's column at the left of the page on wide screens. */
+    --xn-index-width: 11.5rem;
+    /* The header bar's height, without its rule. */
+    --xn-header-height: 2.4rem;
 
     /* Spacing: a 4px scale, each step named by its size in pixels at the default root size
        of 20px (0.2rem is 4px), so it grows with the text on large screens. */
@@ -54,6 +92,7 @@
     --xn-dot: 1px;
     --xn-rule: 1px;
     --xn-tick: 8px;
+    --xn-radius: 3px;
 
     /* Motion: one curve and one duration for every interaction. */
     --xn-speed: 220ms;
@@ -75,7 +114,7 @@
     --xn-accent-ink: #2450d0;
     --xn-accent-wash: #2d5be312;
     --xn-on-accent: #ffffff;
-    --xn-code-bg: #eaecef;
+    --xn-code-bg: #f6f7f9;
     --xn-selection: #2d5be326;
 
     /* Named colors for code comments: color="blue" and the rest. */
@@ -128,7 +167,7 @@
     --xn-accent-ink: #8faeff;
     --xn-accent-wash: #5a85ff1c;
     --xn-on-accent: #ffffff;
-    --xn-code-bg: #0f1013;
+    --xn-code-bg: #17181c;
     --xn-selection: #5a85ff33;
 
     --xn-color-blue: #5a85ff;
@@ -168,6 +207,15 @@
 /* The theme's own variables, mapped onto the tokens so its components follow them. */
 [data-md-color-scheme="default"],
 [data-md-color-scheme="slate"] {
+    /* Reading text, a step softer than the titles and headings, which keep the full ink. */
+    --xn-ink-body: color-mix(in srgb, var(--xn-ink) 78%, var(--xn-page));
+
+    /* The states of a row or tab you can choose, from lightest to strongest: under the
+       pointer, the current one, and pressed. */
+    --xn-tint-hover: color-mix(in srgb, var(--xn-ink) 6%, transparent);
+    --xn-tint-current: color-mix(in srgb, var(--xn-ink) 10%, transparent);
+    --xn-tint-pressed: color-mix(in srgb, var(--xn-ink) 14%, transparent);
+
     /* What a terminal screen draws with when output gives no color of its own. */
     --xn-terminal-foreground: var(--xn-ink);
     --xn-terminal-background: var(--xn-code-bg);
@@ -193,6 +241,7 @@
     --md-typeset-a-color: var(--xn-ink);
     --md-typeset-table-color: var(--xn-rule-subtle);
     --md-typeset-table-color--light: var(--xn-accent-wash);
+    --md-code-font-family: var(--xn-font-mono);
     --md-code-bg-color: var(--xn-code-bg);
     --md-code-fg-color: var(--xn-ink);
     --md-code-hl-color: var(--xn-accent);

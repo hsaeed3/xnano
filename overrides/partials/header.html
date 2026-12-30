@@ -12,11 +12,10 @@
       {% set icon = config.theme.icon.menu or "material/menu" %}
       {% include ".icons/" ~ icon ~ ".svg" %}
     </label>
-    <a href="{{ config.extra.homepage | d(nav.homepage.url, true) | url }}" title="{{ config.site_name | e }}" class="xn-wordmark" aria-label="{{ config.site_name }}">xnano</a>
+    <a href="{{ config.extra.homepage | d(nav.homepage.url, true) | url }}" title="{{ config.site_name | e }}" class="xn-wordmark" aria-label="{{ config.site_name }}"><span class="xn-mascot" data-xn-mascot aria-hidden="true"></span>xnano</a>
     <ul class="xn-header__links">
-      <li><a class="xn-header__link" href="{{ 'learn/' | url }}" data-xn-section="learn/">Learn</a></li>
-      <li><a class="xn-header__link" href="{{ 'api-reference/' | url }}" data-xn-section="api-reference/">API</a></li>
-      <li><a class="xn-header__link" href="{{ 'v1/' | url }}" data-xn-section="v1/">Legacy v1</a></li>
+      <li><a class="xn-header__link" href="{{ 'documentation/overview/' | url }}" data-xn-section="documentation/">Documentation</a></li>
+      <li><a class="xn-header__link" href="{{ 'api-reference/' | url }}" data-xn-section="api-reference/">API Reference</a></li>
       {% if config.repo_url %}
         <li><a class="xn-header__link" href="{{ config.repo_url }}" rel="noopener">GitHub</a></li>
       {% endif %}
@@ -44,7 +43,7 @@
         {% endif %}
       {% endif %}
     </div>
-    <a class="xn-header__action xn-corners" href="{{ 'learn/' | url }}">Get Started <span class="xn-arrow" aria-hidden="true">↗</span></a>
+    <a class="xn-header__action xn-corners" href="{{ 'documentation/overview/' | url }}">Get Started <span class="xn-arrow" aria-hidden="true">↗</span></a>
   </nav>
   {% if "navigation.tabs.sticky" in features %}
     {% if "navigation.tabs" in features %}

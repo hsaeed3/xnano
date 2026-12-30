@@ -64,6 +64,7 @@ class ActualTerminal:
         columns: int = 80,
         rows: int = 24,
         overrides: Sequence[str] = (),
+        start_as: str | None = None,
     ) -> None:
         executable = kitty_executable()
         if executable is None:
@@ -126,7 +127,7 @@ class ActualTerminal:
                 'NONE',
                 # Windows start minimized, so a test run never opens in front of the user.
                 # Set XNANO_TERMINAL_VISIBLE=1 to watch them.
-                f'--start-as={"normal" if os.environ.get("XNANO_TERMINAL_VISIBLE") else "minimized"}',
+                f'--start-as={"normal" if os.environ.get("XNANO_TERMINAL_VISIBLE") else start_as or "minimized"}',
                 '--listen-on',
                 f'unix:{self._socket}',
                 '--override',

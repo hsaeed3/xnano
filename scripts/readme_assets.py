@@ -59,13 +59,13 @@ file to everyone else. The region is replaced on every run and removed when the 
 its annotation.
 
 The documentation pages (``docs/**/*.md``) are read the same way, with the same comment
-above a code block. Their blocks are drawn against the site's light and dark page colors
+above a code block. Their blocks are drawn on the site's light and dark code block colors
 (``PAGE_THEMES``) into ``docs/assets/examples/``, where names must be unique across all
 pages, and their region holds two Markdown images that the site shows by its color scheme
 (``#only-light`` and ``#only-dark``). In the README and in the pages alike, when a
 ``<comments>`` element follows a code block to explain it, the region goes after
-``</comments>``, so the comments stay directly below their code. On macOS the Kitty windows are shown on screen while they render (a
-minimized window is not drawn) and are closed afterwards. On Linux without a ``DISPLAY`` the
+``</comments>``, so the comments stay directly below their code. The Kitty windows stay hidden while they render. Set
+``XNANO_TERMINAL_VISIBLE=1`` to watch them. On Linux without a ``DISPLAY`` the
 script runs itself again under ``xvfb-run``, so it works headlessly. Install Kitty and
 ``xvfb-run`` with ``make install-terminal``.
 """
@@ -87,8 +87,6 @@ from dataclasses import dataclass
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tests"))
-
-os.environ.setdefault("XNANO_TERMINAL_VISIBLE", "1")
 
 from actual_terminal import ActualTerminal  # noqa: E402
 
@@ -206,20 +204,20 @@ THEMES = (DARK_THEME, LIGHT_THEME)
 """The themes every block of the README is rendered in."""
 PAGE_LIGHT_THEME = Theme(
     "light",
-    background="#e6e8eb",
+    background="#f6f7f9",
     foreground="#15171c",
     palette=LIGHT_THEME.palette,
     dim_opacity=0.6,
 )
 PAGE_DARK_THEME = Theme(
     "dark",
-    background="#0e0f12",
+    background="#17181c",
     foreground="#e4e5e9",
     palette=DARK_THEME.palette,
     dim_opacity=0.5,
 )
 PAGE_THEMES = (PAGE_LIGHT_THEME, PAGE_DARK_THEME)
-"""The site's light and dark page colors, which the blocks of its pages are drawn against."""
+"""The site's light and dark code block colors, which the blocks of its pages are drawn on."""
 
 
 class ReadmeAssetError(Exception):
@@ -811,7 +809,7 @@ def build_gif(
     ]
     try:
         subprocess.run(
-            [*base, "-vf", "palettegen=stats_mode=diff", str(palette)],
+            [*base, "-vf", "palettegen=stats_mode=full", str(palette)],
             check=True,
             capture_output=True,
             text=True,
@@ -983,6 +981,7 @@ def render_theme(
         block.code,
         columns=COLUMNS,
         rows=options.height,
+        start_as="hidden",
         overrides=(
             f"dim_opacity={theme.dim_opacity}",
             *font_overrides(),
