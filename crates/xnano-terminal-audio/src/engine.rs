@@ -43,7 +43,8 @@ mod device {
     use std::time::Duration;
 
     use kira::clock::{ClockHandle, ClockSpeed, ClockTime};
-    use kira::sound::static_sound::{StaticSoundData, StaticSoundSettings};
+    use kira::sound::PlaybackState;
+    use kira::sound::static_sound::{StaticSoundData, StaticSoundHandle, StaticSoundSettings};
     use kira::{AudioManager, AudioManagerSettings, Decibels, DefaultBackend, Frame, Tween};
 
     /// How many distinct sounds keep their stereo frames for the next play.
@@ -66,6 +67,14 @@ mod device {
         /// Stereo frames of recently played sounds, most recent last. A sound that is
         /// played again shares them instead of copying its samples once more.
         shared_frames: Vec<(Weak<[f32]>, Arc<[Frame]>)>,
+        /// The sounds that wait for their beat, with the identifier that cancels each.
+        scheduled: Vec<(u64, StaticSoundHandle)>,
+        next_identifier: u64,
+    }
+
+    /// Whether a sound that was given a beat has not started yet.
+    fn is_waiting(handle: &StaticSoundHandle) -> bool {
+        handle.position() == 0.0 && handle.state() != PlaybackState::Stopped
     }
 
     impl Device {
@@ -87,6 +96,8 @@ mod device {
                 clock,
                 beats_per_minute,
                 shared_frames: Vec::new(),
+                scheduled: Vec::new(),
+                next_identifier: 0,
             })
         }
 
@@ -125,7 +136,7 @@ mod device {
             sample_rate: u32,
             (volume, pan): (f32, f32),
             at_beat: Option<u64>,
-        ) -> PyResult<()> {
+        ) -> PyResult<Option<u64>> {
             let mut settings = StaticSoundSettings::default();
             if let Some(ticks) = at_beat {
                 settings = settings.start_time(ClockTime {
@@ -156,8 +167,28 @@ mod device {
                 settings,
                 slice: None,
             };
-            self.manager.play(sound).map_err(audio_error)?;
-            Ok(())
+            let handle = self.manager.play(sound).map_err(audio_error)?;
+            self.scheduled.retain(|(_, handle)| is_waiting(handle));
+            if at_beat.is_none() {
+                return Ok(None);
+            }
+            self.next_identifier += 1;
+            self.scheduled.push((self.next_identifier, handle));
+            Ok(Some(self.next_identifier))
+        }
+
+        /// Drop a sound that still waits for its beat. A sound that started plays on.
+        pub fn cancel(&mut self, identifier: u64) {
+            if let Some(position) = self
+                .scheduled
+                .iter()
+                .position(|(scheduled, _)| *scheduled == identifier)
+            {
+                let (_, mut handle) = self.scheduled.remove(position);
+                if is_waiting(&handle) {
+                    handle.stop(IMMEDIATE);
+                }
+            }
         }
 
         pub fn start_clock(&mut self) {
@@ -225,7 +256,11 @@ mod device {
             _sample_rate: u32,
             _gains: (f32, f32),
             _at_beat: Option<u64>,
-        ) -> PyResult<()> {
+        ) -> PyResult<Option<u64>> {
+            match *self {}
+        }
+
+        pub fn cancel(&mut self, _identifier: u64) {
             match *self {}
         }
 
@@ -345,7 +380,8 @@ impl PyAudioPlayer {
             DEFAULT_SAMPLE_RATE,
         )?;
         self.open_device()?
-            .play(&sound.samples, sound.sample_rate, gains, at_beat)
+            .play(&sound.samples, sound.sample_rate, gains, at_beat)?;
+        Ok(())
     }
 
     /// Play an already rendered sound, optionally on a clock beat.
@@ -356,10 +392,16 @@ impl PyAudioPlayer {
         volume: f32,
         pan: f32,
         at_beat: Option<u64>,
-    ) -> PyResult<()> {
+    ) -> PyResult<Option<u64>> {
         let gains = check_gain(volume, pan)?;
         self.open_device()?
             .play(&sound.samples, sound.sample_rate, gains, at_beat)
+    }
+
+    /// Drop a sound that still waits for its beat.
+    fn cancel_sound(&mut self, identifier: u64) -> PyResult<()> {
+        self.open_device()?.cancel(identifier);
+        Ok(())
     }
 
     /// Start the clock.

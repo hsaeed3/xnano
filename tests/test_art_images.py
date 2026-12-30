@@ -253,3 +253,24 @@ def test_the_decoded_picture_is_the_upstream_image():
     picture = xnano.Image(solid(2, 2, (1, 2, 3)))
     assert isinstance(picture.decoded, TerminalImage)
     assert not hasattr(picture, 'image')
+
+
+@pytest.mark.parametrize(
+    'settings',
+    [{'width': 4}, {'height': 2}, {'width': '50%'}, {'width': 6, 'height': 2}],
+)
+def test_an_image_from_a_component_keeps_its_size(settings):
+    picture = xnano.Image(
+        TerminalImage.from_rgba(8, 8, bytes([255, 0, 0, 255]) * 64), **settings
+    )
+
+    @xnano.writable
+    def shown() -> xnano.Image:
+        return picture
+
+    with xnano.new(width=20, height=10) as canvas:
+        direct = canvas.screen.write(picture)
+        expected = (direct.width, direct.height)
+    with xnano.new(width=20, height=10) as canvas:
+        placement = canvas.screen.write(shown)
+        assert (placement.width, placement.height) == expected

@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, cast
 import xnano_core as _core
 from xnano._internal._optional import is_image
 from xnano._schema._content import Content
-from xnano.art._images import Image, ImageAnimation, image_buffer
+from xnano.art._images import Image, ImageAnimation, cells, image_buffer
 from xnano.errors import TerminalError
 
 if TYPE_CHECKING:
@@ -142,6 +142,10 @@ def _content_buffer(
             f'xnano.load_image(path) and write the result.'
         )
     if isinstance(content, Image):
+        if columns is None and rows is None:
+            # The size the image was made with. A percentage is a share of the limit.
+            columns = cells(content.width, limit.width) if limit else None
+            rows = cells(content.height, limit.height) if limit else None
         return image_buffer(
             content.decoded,
             columns=columns,

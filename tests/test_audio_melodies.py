@@ -33,14 +33,19 @@ class FakePlayer:
         self.is_clock_running = False
         self.beat = 0.0
         self.closed = False
+        self.cancelled: list[int] = []
         FakePlayer.instances.append(self)
 
     @staticmethod
     def is_available() -> bool:
         return FakePlayer.available
 
-    def play_sound(self, sound, *, volume=1.0, pan=0.0, at_beat=None) -> None:
+    def play_sound(self, sound, *, volume=1.0, pan=0.0, at_beat=None) -> int | None:
         self.played.append((sound, volume, pan, at_beat))
+        return None if at_beat is None else len(self.played)
+
+    def cancel_sound(self, identifier: int) -> None:
+        self.cancelled.append(identifier)
 
     def start_clock(self) -> None:
         self.is_clock_running = True
@@ -145,6 +150,22 @@ class TestPlay:
         player = FakePlayer.instances[-1]
         assert player.is_clock_running
         assert player.played[0][3] == 4
+
+    def test_removing_a_sound_that_waits_for_its_beat_cancels_it(self, canvas):
+        waiting = canvas.speaker.play('C4', at_beat=4)
+        immediate = canvas.speaker.play('E4')
+        played(canvas)
+        waiting.remove()
+        immediate.remove()
+        played(canvas)
+        assert FakePlayer.instances[-1].cancelled == [1]
+
+    def test_removing_a_waiting_sound_after_the_canvas_closed_does_nothing(self):
+        with xnano.new(realtime=True, width=8, height=1) as canvas:
+            handle = canvas.speaker.play('C4', at_beat=4)
+            played(canvas)
+        handle.remove()
+        assert FakePlayer.instances[-1].cancelled == []
 
     def test_playing_without_a_device_says_what_to_do(self, canvas):
         FakePlayer.available = False

@@ -15,7 +15,7 @@ import sys
 import threading
 import warnings
 from collections import deque
-from collections.abc import Callable, Generator, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
 from types import MappingProxyType
 from typing import (
     TYPE_CHECKING,
@@ -250,6 +250,17 @@ class ComponentHook:
                 yield from _resumed_on_timeline(running, timeline)
 
             wrapped: Callable[..., object] = generator_hook
+        elif inspect.iscoroutinefunction(function):
+
+            @functools.wraps(function)
+            async def coroutine_hook(hook_context: Context[object, object]) -> object:
+                if timeline is not None:
+                    hook_context._timeline = timeline
+                return await cast('Callable[..., Awaitable[object]]', function)(
+                    hook_context, context
+                )
+
+            wrapped = coroutine_hook
         else:
 
             @functools.wraps(function)

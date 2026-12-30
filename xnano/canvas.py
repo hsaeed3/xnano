@@ -628,6 +628,27 @@ class _FramePacing:
         return 0.0
 
 
+def _drop_replaced_background(
+    cells: _core.Buffer, box_look: Appearance, written_look: Appearance
+) -> None:
+    """Clear the background of a box from its cells, when the write gives another one."""
+    old, new = (
+        look.background
+        if look.background is not None or look.style is None
+        else look.style.background
+        for look in (box_look, written_look)
+    )
+    if old is None or new is None:
+        return
+    replaced = _core.Cell(' ', background=old).background
+    for row in range(cells.height):
+        for column in range(cells.width):
+            if cells[column, row].background == replaced:
+                cells[column : column + 1, row : row + 1].update(
+                    _core.ApplyStyle(_core.Style(background='reset'))
+                )
+
+
 class Canvas(_Hooked[DepsT, StateT], _LookState, Generic[DepsT, StateT]):
     """
     A terminal made of devices: a screen, a speaker, a microphone, a keyboard, a mouse and a
@@ -3033,6 +3054,14 @@ class Canvas(_Hooked[DepsT, StateT], _LookState, Generic[DepsT, StateT]):
                 theme=theme,
                 is_in_flow=is_in_flow,
             )
+            decorated = placement._decorated
+            if decorated is not None:
+                # A margin or padding on one side gives the empty placement one cell on the
+                # other side. A component that fits its area must not fit that cell.
+                if width is None:
+                    decorated.inner.width = 0
+                if height is None:
+                    decorated.inner.height = 0
             try:
                 _attach_component(
                     cast('Placement[object, object]', placement),
@@ -3252,6 +3281,8 @@ class Canvas(_Hooked[DepsT, StateT], _LookState, Generic[DepsT, StateT]):
             )
         look = box_look.merged_with(written_look)
         inner = box._inner_cells()
+        if inner is not None:
+            _drop_replaced_background(inner, box_look, written_look)
         placement = self._place_on(
             parent_buffer,
             None,
@@ -3269,7 +3300,8 @@ class Canvas(_Hooked[DepsT, StateT], _LookState, Generic[DepsT, StateT]):
             placement._look_is_dirty = True
             placement._flush_look()
             if inner is not None:
-                placement._content.update(_core.Paste(inner, mode='replace'))
+                # A cell with no background keeps the one the look just gave it.
+                placement._content.update(_core.Paste(inner, mode='preserve_background'))
                 self._request_frame()
             if lock:
                 placement._lock_axes()
