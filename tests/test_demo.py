@@ -23,6 +23,17 @@ WITHOUT_EXTRAS = (
     "import sys; sys.modules['xnano_image'] = None; sys.modules['xnano_audio'] = None; "
 )
 
+SLOW_KEY_HOOK = """
+import time
+from xnano.terminal import Terminal
+register = Terminal.hook
+def register_slowly(self, *arguments, **options):
+    if options.get('on') == 'key':
+        time.sleep(0.5)
+    return register(self, *arguments, **options)
+Terminal.hook = register_slowly
+"""
+
 
 def painted_cells(screen: Screen) -> int:
     """How many cells of the screen hold a character or a background color."""
@@ -39,8 +50,14 @@ def demo():
     """Start the demo, with the extras blocked when asked, and close it after the test."""
     created: list[Screen] = []
 
-    def start(*, extras: bool = True, rows: int = ROWS, columns: int = COLUMNS) -> Screen:
-        source = RUN_DEMO if extras else WITHOUT_EXTRAS + RUN_DEMO
+    def start(
+        *,
+        extras: bool = True,
+        setup: str = '',
+        rows: int = ROWS,
+        columns: int = COLUMNS,
+    ) -> Screen:
+        source = setup + (RUN_DEMO if extras else WITHOUT_EXTRAS + RUN_DEMO)
         screen = Screen(
             command=[sys.executable, '-c', source], rows=rows, columns=columns
         )
@@ -66,6 +83,16 @@ def test_the_opening_animation_fills_the_window_when_images_are_installed(demo):
     assert screen.wait_until(lambda: painted_cells(screen) > ROWS * COLUMNS * 0.9), (
         f'The opening animation did not fill the window:\n{screen.text}'
     )
+    open_pages(screen)
+    assert screen.wait_for('╭time'), screen.text
+    screen.press('q')
+    assert screen.finish() == 0
+
+
+def test_a_key_pressed_as_soon_as_the_opening_animation_appears_opens_the_pages(demo):
+    # Registering the key hook is delayed, as on a busy computer.
+    screen = demo(setup=SLOW_KEY_HOOK)
+    assert screen.wait_for('press any key'), screen.text
     screen.press('x')
     assert screen.wait_for('╭time'), screen.text
     screen.press('q')
