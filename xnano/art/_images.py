@@ -10,6 +10,7 @@ import dataclasses
 import math
 import os
 import pathlib
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Literal, cast
 
 import xnano_core as _core
@@ -17,7 +18,7 @@ from xnano import symbols
 from xnano._internal._axes import to_rgb
 from xnano._internal._optional import is_image, require
 from xnano._schema._appearance import ColorValue
-from xnano._schema._axes import Axis
+from xnano._schema._axes import Axis, AxisName
 from xnano._schema._media import ImageFit, ResamplingFilter
 
 if TYPE_CHECKING:
@@ -27,8 +28,10 @@ __all__ = [
     'Image',
     'ImageAnimation',
     'ImageSource',
-    'cells',
+    'can_change_image_size',
+    'cells_within_limits',
     'image_buffer',
+    'image_size',
     'load_image',
 ]
 
@@ -79,7 +82,7 @@ class ImageAnimation:
         """Show the frame that belongs at ``elapsed_seconds``."""
         elapsed = elapsed_seconds * 1000.0 - self.started_milliseconds
         index = self.decoded.frame_index_at(elapsed)
-        if index == self.shown_index:
+        if index == self.shown_index or not self.frames:
             return
         self.shown_index = index
         show_frame(self.buffer, self.frames[index])
@@ -375,9 +378,9 @@ class Image:
     Make one from the path of an image file, its bytes, or a
     [`TerminalImage`][xnano_image.TerminalImage]. A file is read once, here, where you can
     see it; ``write`` never takes a path. The placement values are what ``write`` uses when it
-    is not given its own. An image sized by a percentage (or not sized at all) is converted
-    again whenever the canvas is resized, so it always fits; give it a number, or
-    ``lock=True``, and it keeps its size.
+    is not given its own. An image sized by a percentage, an expression or a range (or not
+    sized at all) is converted again whenever its size changes, so it always fits; give it a
+    number, or ``lock=True``, and it keeps its size.
 
     A picture with transparent pixels (a PNG with an alpha channel, for example) lets what is
     below it on the canvas show through them. Pixels that are only partly transparent blend
@@ -390,7 +393,8 @@ class Image:
         decoded: The decoded picture, a [`TerminalImage`][xnano_image.TerminalImage].
         x: The column of the left edge, or ``None`` for the top-left corner.
         y: The row of the top edge, or ``None``.
-        width: The width: cells, a percentage, an expression, or ``None`` for the picture's own.
+        width: The width: cells, a percentage, an expression, a range, or ``None`` for the
+            picture's own.
         height: The height, in the same forms.
         layer: Content with a higher layer is drawn over content with a lower one.
         lock: Whether the image keeps the size it was shown at when the canvas is resized.
@@ -602,112 +606,158 @@ def load_image(
     )
 
 
-def _convert(
-    picture: Image, width: Axis | None, height: Axis | None, size: _core.Size
-) -> FittedImage:
-    return fit_image(
-        picture.decoded,
-        columns=cells(width, size.width),
-        rows=cells(height, size.height),
-        limit=size,
-        fit=picture.fit,
-        resampling_filter=picture.resampling_filter,
-        background=picture.background,
+def image_size(
+    picture: Image, columns: int | None, rows: int | None, limit: _core.Size
+) -> tuple[int, int]:
+    """
+    The width and height in cells that a picture takes, without converting it.
+
+    Args:
+        picture: The picture that is measured.
+        columns: The width in cells, or ``None`` to derive it.
+        rows: The height in cells, or ``None`` to derive it.
+        limit: The largest area the picture takes when neither size is given.
+    """
+    decoded = picture.decoded
+    if columns is None and rows is None:
+        return _fitted_size(decoded, limit)
+    plan = _pixel_plan(
+        decoded.width, decoded.height, columns, rows, picture.fit or 'contain'
+    )
+    return plan.columns, plan.rows
+
+
+def can_change_image_size(width: Axis | None, height: Axis | None) -> bool:
+    """Whether the canvas or an expression decides the size of an image with these values."""
+    if width is None and height is None:
+        return True
+    return any(
+        value is not None and not isinstance(value, (int, float))
+        for value in (width, height)
     )
 
 
-def cells(value: Axis | None, available: int) -> int | None:
-    """A size in whole cells, when ``value`` is a number or a percentage; otherwise ``None``."""
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, (int, float)):
-        return max(1, round(value))
-    if isinstance(value, str) and value.strip().endswith('%'):
-        try:
-            share = float(value.strip()[:-1]) / 100.0
-        except ValueError:
-            return None
-        return max(1, round(available * share))
-    return None
+def cells_within_limits(
+    picture: Image,
+    columns: int | None,
+    rows: int | None,
+    limit: _core.Size,
+    clamp: Callable[[AxisName, int], int],
+) -> tuple[int | None, int | None]:
+    """
+    The width and height to convert a picture to, so that its ranges hold.
+
+    A size the picture keeps by itself stays ``None``. A range that changes one size lets the
+    other follow it, so the picture keeps its proportions. Both sizes are set only when no
+    size with those proportions is inside both ranges.
+
+    Args:
+        picture: The picture that is sized.
+        columns: The width in cells that was asked for, or ``None``.
+        rows: The height in cells that was asked for, or ``None``.
+        limit: The largest area the picture takes when neither size is given.
+        clamp: Returns a number of cells held inside the range of ``'width'`` or ``'height'``.
+    """
+    is_width_given = columns is not None
+    if columns is None:
+        width, _ = image_size(picture, None, rows, limit)
+        held_width = clamp('width', width)
+        if held_width != width:
+            columns = held_width
+    if rows is None:
+        _, height = image_size(picture, columns, None, limit)
+        held_height = clamp('height', height)
+        if held_height != height:
+            rows = held_height
+            if not is_width_given:
+                width, _ = image_size(picture, None, rows, limit)
+                held_width = clamp('width', width)
+                columns = None if held_width == width else held_width
+    return columns, rows
 
 
 @dataclasses.dataclass(slots=True)
 class ImageSource:
     """
-    An image shown in a buffer, converted again when the canvas's size changes it.
+    An image shown in a buffer, converted again when the size of its placement changes.
 
     Attributes:
-        decoded: The decoded picture, a [`TerminalImage`][xnano_image.TerminalImage].
-        width: The requested width, as an [`Axis`][xnano.layout.Axis], or ``None``.
-        height: The requested height, or ``None``.
-        size: The canvas size the buffer was converted for.
+        picture: The [`Image`][xnano.Image] that is shown.
+        limit: The canvas size, the largest area of an image without a size.
         buffer: The buffer that shows the image.
         animation: The animation that moves it, for an animated image.
-        picture: The [`Image`][xnano.Image] that is shown.
+        request: The size that the buffer was last converted for: the width, the height and,
+            when both are ``None``, the picture's own size.
+        shown_size: The width and height that the buffer shows, or ``None`` when it shows
+            nothing.
     """
 
-    decoded: TerminalImage
-    """The decoded picture, a [`TerminalImage`][xnano_image.TerminalImage]."""
-    width: Axis | None
-    """The requested width, as an [`Axis`][xnano.layout.Axis], or ``None``."""
-    height: Axis | None
-    """The requested height, or ``None``."""
-    size: _core.Size
-    """The canvas size the buffer was converted for."""
+    picture: Image
+    """The [`Image`][xnano.Image] that is shown."""
+    limit: _core.Size
+    """The canvas size, the largest area of an image without a size."""
     buffer: _core.Buffer
     """The buffer that shows the image."""
     animation: ImageAnimation | None
     """The animation that moves it, for an animated image."""
-    picture: Image
-    """The [`Image`][xnano.Image] that is shown."""
+    request: tuple[int | None, int | None, tuple[int, int] | None] | None = None
+    """The size that the buffer was last converted for."""
+    shown_size: tuple[int, int] | None = None
+    """The width and height that the buffer shows, or ``None`` when it shows nothing."""
 
     @classmethod
     def create(
-        cls,
-        picture: Image,
-        *,
-        width: Axis | None,
-        height: Axis | None,
-        size: _core.Size,
-        elapsed_seconds: float,
+        cls, picture: Image, *, limit: _core.Size, elapsed_seconds: float
     ) -> ImageSource:
-        """Convert an image for a canvas of this ``size``."""
-        fitted = _convert(picture, width, height, size)
-        buffer = fitted.new_buffer()
+        """Make an empty buffer of the picture's own size; ``show`` draws the picture."""
+        columns, rows = image_size(picture, None, None, limit)
+        buffer = _core.Buffer(width=columns, height=rows)
         animation = None
         if picture.decoded.is_animated:
             animation = ImageAnimation(
                 decoded=picture.decoded,
                 buffer=buffer,
-                frames=fitted.frames,
+                frames=[],
                 started_milliseconds=elapsed_seconds * 1000.0,
             )
-        return cls(picture.decoded, width, height, size, buffer, animation, picture)
+        return cls(picture, limit, buffer, animation)
 
-    @property
-    def depends_on_size(self) -> bool:
-        """Whether the canvas's size decides how large the image is drawn."""
-        return not self.picture.lock and (
-            (self.width is None and self.height is None)
-            or isinstance(self.width, str)
-            or isinstance(self.height, str)
+    def fit(self, columns: int | None, rows: int | None) -> FittedImage | None:
+        """
+        Convert the picture for a size, or return ``None`` when it is shown at that size.
+
+        Args:
+            columns: The width in cells, or ``None`` to derive it.
+            rows: The height in cells, or ``None`` to derive it.
+        """
+        own_size = (
+            image_size(self.picture, None, None, self.limit)
+            if columns is None and rows is None
+            else None
         )
+        request = (columns, rows, own_size)
+        if self.shown_size is not None and (
+            request == self.request or (columns, rows) == self.shown_size
+        ):
+            return None
+        picture = self.picture
+        fitted = fit_image(
+            picture.decoded,
+            columns=columns,
+            rows=rows,
+            limit=self.limit,
+            fit=picture.fit,
+            resampling_filter=picture.resampling_filter,
+            background=picture.background,
+        )
+        self.request = request
+        self.shown_size = (fitted.columns, fitted.rows)
+        return fitted
 
-    @property
-    def needs_frames(self) -> bool:
-        """Whether the image must be looked at before every frame: it animates or resizes."""
-        return self.animation is not None or self.depends_on_size
-
-    def refresh(self, size: _core.Size, elapsed_seconds: float) -> None:
-        """Convert the image again for a canvas of a new ``size``, if its size matters."""
-        if size == self.size:
+    def show(self, fitted: FittedImage) -> None:
+        """Draw a converted picture into the buffer, which has its size."""
+        if self.animation is None:
+            show_frame(self.buffer, fitted.frames[0])
             return
-        self.size = size
-        if not self.depends_on_size:
-            return
-        fitted = _convert(self.picture, self.width, self.height, size)
-        self.buffer.resize(fitted.columns, fitted.rows)
-        show_frame(self.buffer, fitted.frames[0])
-        if self.animation is not None:
-            self.animation.frames = fitted.frames
-            self.animation.shown_index = -1
+        self.animation.frames = fitted.frames
+        show_frame(self.buffer, fitted.frames[self.animation.shown_index])

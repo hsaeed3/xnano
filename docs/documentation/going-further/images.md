@@ -69,9 +69,12 @@ other from the shape of the picture. You can give them to `load_image()` or to
 | `width=40` | 40 columns, and a height that fits |
 | `height=10` | 10 rows, and a width that fits |
 | `width='50%'` | Half of the canvas |
+| `width=ParentWidth // 4` | The number of columns that the expression gives |
+| `width=(10, 40)` | Its own size, but not less than 10 columns and not more than 40 |
 | `width=40, height=10` | A box of 40 by 10 cells. See [Fit](#fit-an-image-into-a-box-with-fit). |
 
 An image without a size, or with a percentage, changes when the window changes.
+An image with an expression or a range changes when their values change.
 `lock=True` keeps the size that the image has when you write it.
 
 ## Fit an image into a box with `fit=`

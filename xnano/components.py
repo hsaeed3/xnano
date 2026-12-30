@@ -27,6 +27,15 @@ from typing import (
 )
 
 import xnano_core as _core
+from xnano._internal._axes import (
+    axis_expression,
+    axis_limits,
+    check_size,
+    hold_within,
+    is_static_expression,
+    reads_pointer,
+    round_half_away,
+)
 from xnano._internal._content import check_context_method
 from xnano._schema._content import Content as Content
 from xnano._schema._content import Playable as Playable
@@ -42,8 +51,10 @@ from xnano.hooks._context import Context, ReadLog
 from xnano.state import StatePath, _HookRun
 
 if TYPE_CHECKING:
+    from xnano._schema._axes import Axis, AxisName, Bound
     from xnano._schema._hooks import HookTrigger, KeyName
     from xnano._schema._media import PlayOptions
+    from xnano.art._images import Image
     from xnano.canvas import Canvas
     from xnano.devices._screen import Screen
     from xnano.effects._controller import EffectState
@@ -1236,7 +1247,10 @@ class _ComponentDriver(_Driver):
             from xnano._internal._content import content_buffer
 
             buffer, _ = content_buffer(
-                cast('Content', self.component), limit=canvas.screen.size, context=context
+                cast('Content', self.component),
+                limit=canvas.screen.size,
+                context=context,
+                size_image=lambda picture: self._image_cells(picture, log),
             )
             return buffer
 
@@ -1245,6 +1259,65 @@ class _ComponentDriver(_Driver):
         self._finish(run)
         self._last_elapsed = canvas._clock_view.elapsed_seconds
         self._follow_log()
+
+    def _image_cells(self, picture: Image, log: ReadLog) -> tuple[int | None, int | None]:
+        """Work out the size of an image the component returned, and note what it depends on."""
+        from xnano.art._images import can_change_image_size, cells_within_limits
+
+        placement = self.placement
+        axes: dict[AxisName, Axis | None] = {
+            'width': picture.width,
+            'height': picture.height,
+        }
+        if not picture.lock and can_change_image_size(picture.width, picture.height):
+            log.uses_size = True
+
+        def evaluate(bound: Bound | None) -> float | None:
+            if bound is None or isinstance(bound, (int, float)):
+                return bound
+            if not picture.lock and (
+                not is_static_expression(bound) or reads_pointer(bound)
+            ):
+                log.uses_time = True
+            try:
+                value = placement._canvas._host.call(
+                    lambda: placement._buffer.inspect(
+                        cast('_core.Expression[float]', bound)
+                    )
+                )
+            except _core.RuntimeRequiredError:
+                # The canvas can evaluate it on its next frame.
+                log.uses_time = True
+                return None
+            return None if value is None else float(value)
+
+        def requested(axis: AxisName) -> int | None:
+            value = axes[axis]
+            if value is None or isinstance(value, tuple):
+                return None
+            converted = axis_expression(value, axis)
+            check_size(converted, axis, value)
+            cells = evaluate(converted)
+            if cells is None:
+                return None
+            check_size(cells, axis, value)
+            return round_half_away(cells)
+
+        def clamp(axis: AxisName, cells: int) -> int:
+            value = axes[axis]
+            if not isinstance(value, tuple):
+                return cells
+            low, high = axis_limits(value, axis)
+            held = hold_within(cells, evaluate(low), evaluate(high), axis)
+            return max(0, round_half_away(held))
+
+        return cells_within_limits(
+            picture,
+            requested('width'),
+            requested('height'),
+            placement._canvas.screen.size,
+            clamp,
+        )
 
     def _show(self, buffer: _core.Buffer) -> None:
         """Put the result in the placement, resizing it if the caller left the size open."""

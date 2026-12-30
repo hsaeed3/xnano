@@ -91,7 +91,7 @@ from xnano._schema._generics import (
 from xnano._schema._hooks import KeyName
 from xnano._schema._layout import CanvasLayout, EdgeBehavior
 from xnano._schema._terminal import CanvasSettings as CanvasSettings
-from xnano.art._images import Image, ImageSource
+from xnano.art._images import Image, ImageSource, can_change_image_size
 from xnano.art._pixels import Pixel
 from xnano.components import (
     _as_component,
@@ -908,7 +908,8 @@ class Canvas(_Hooked[DepsT, StateT], _LookState, Generic[DepsT, StateT]):
         self._internal_revisions: deque[int] = deque(maxlen=16)
         self._namespace_identifiers = itertools.count(1)
         self._active_run_by_thread = threading.local()
-        self._images: dict[int, ImageSource] = {}
+        # Image placements that animate or follow a size, by the buffer that shows the picture.
+        self._images: dict[int, Placement[DepsT, StateT]] = {}
         # Only placements with an expression or a range need looking at before each frame.
         self._dynamic: dict[int, Placement[DepsT, StateT]] = {}
         # Whether the engine asks for a frame when the pointer moves: only while a placement
@@ -1645,8 +1646,13 @@ class Canvas(_Hooked[DepsT, StateT], _LookState, Generic[DepsT, StateT]):
             placements = list(self._dynamic.values())
         is_time_dependent = False
         elapsed_seconds = runtime.clock.elapsed_seconds
-        for source in list(self._images.values()):
-            source.refresh(size, elapsed_seconds)
+        for placement in list(self._images.values()):
+            source = placement._image
+            if source is None:
+                continue
+            if source.limit != size:
+                source.limit = size
+                placement._fit_image(placement._resolve_offline)
             if source.animation is not None:
                 source.animation.advance(elapsed_seconds)
                 is_time_dependent = True
@@ -1936,6 +1942,9 @@ class Canvas(_Hooked[DepsT, StateT], _LookState, Generic[DepsT, StateT]):
 
     def _bindings_changed(self, placement: Placement[DepsT, StateT]) -> None:
         """An expression or range was set: look at the placement before each frame."""
+        if placement._image is not None and placement._is_placing:
+            # The write looks at the placement once its picture is converted.
+            return
         placement._refresh_reads_pointer()
         canvas = self._canvas
         with canvas._lock:
@@ -3102,7 +3111,7 @@ class Canvas(_Hooked[DepsT, StateT], _LookState, Generic[DepsT, StateT]):
                 # on the canvas.
                 content = content.copy()
             content, text_appearance = _text_content(content, appearance, is_decorated)
-        buffer, source = self._buffer_for(picture or content, width, height)
+        buffer, source = self._buffer_for(picture or content)
         content_buffer = buffer
         decorated: Decorated | None = None
         if is_decorated and not is_text and not isinstance(content, Region):
@@ -3137,15 +3146,9 @@ class Canvas(_Hooked[DepsT, StateT], _LookState, Generic[DepsT, StateT]):
             self, buffer, parent_buffer, parent_owner
         )
         placement._decorated = decorated
+        placement._image = source
         with self._lock:
             self._placements.append(placement)
-            # Only an image that animates or follows the canvas's size is looked at before
-            # a frame, so only that kind holds a demand for frames.
-            needs_frames = source is not None and source.needs_frames
-            if source is not None and needs_frames:
-                self._images[id(content_buffer)] = source
-        if needs_frames:
-            self._demand_frames()
         placement._is_text = is_text
         if is_text and text_appearance is None:
             if isinstance(content, _core.StyledText):
@@ -3178,7 +3181,7 @@ class Canvas(_Hooked[DepsT, StateT], _LookState, Generic[DepsT, StateT]):
         follows_y = is_in_flow and y_is_next
         try:
             # With a size given, the content is drawn once, in the box all the axes give it.
-            is_placing = width is not None or height is not None
+            is_placing = width is not None or height is not None or source is not None
             if is_placing:
                 placement._is_placing = True
             try:
@@ -3196,6 +3199,22 @@ class Canvas(_Hooked[DepsT, StateT], _LookState, Generic[DepsT, StateT]):
                     placement._is_placing = False
             if placement._parent_measured:
                 buffer.parent_measured_axes = placement._parent_measured
+            if source is not None:
+                placement._fit_image(placement._resolve_offline)
+                # 'center' and 'right' place the picture by the size it has now.
+                placement._follow_own_size()
+                # Converting a picture can take long, so the canvas draws frames for it only
+                # once it is ready.
+                if placement._needs_frames():
+                    self._bindings_changed(placement)
+                if source.animation is not None or (
+                    not lock and can_change_image_size(width, height)
+                ):
+                    # Only an image that animates or can change size is looked at before a
+                    # frame, so only that kind holds a demand for frames.
+                    with self._lock:
+                        self._images[id(content_buffer)] = placement
+                    self._demand_frames()
             if is_placing:
                 # Drawn once, in the box every axis gave it.
                 placement._draw_content()
@@ -3498,7 +3517,7 @@ class Canvas(_Hooked[DepsT, StateT], _LookState, Generic[DepsT, StateT]):
             for moved in moved_placements:
                 moved._canvas = cast('Canvas[object, object]', root)
                 root._placements.append(cast('Placement[DepsT, StateT]', moved))
-            root._images.update(moved_images)
+            root._images.update(cast('dict[int, Placement[DepsT, StateT]]', moved_images))
             root._frame_listeners.update(moved_listeners)
             root._ledger.extend(moved_ledger)
             root._effects.extend(moved_effects)
@@ -3749,16 +3768,12 @@ class Canvas(_Hooked[DepsT, StateT], _LookState, Generic[DepsT, StateT]):
                 owner._look_is_dirty = False
                 owner._look_changed()
 
-    def _buffer_for(
-        self, content: Content, width: Axis | None, height: Axis | None
-    ) -> tuple[_core.Buffer, ImageSource | None]:
+    def _buffer_for(self, content: Content) -> tuple[_core.Buffer, ImageSource | None]:
         """Build the buffer that shows ``content``, and the image source that keeps it."""
         if isinstance(content, Image):
             source = ImageSource.create(
                 content,
-                width=width,
-                height=height,
-                size=self.screen.size,
+                limit=self.screen.size,
                 elapsed_seconds=self._canvas._clock_view.elapsed_seconds,
             )
             return source.buffer, source
