@@ -687,12 +687,7 @@ class Placement(_Hooked[DepsT, StateT], _TextModifiers):
 
         def clamp(axis: AxisName, cells: int) -> int:
             extra = extra_width if axis == 'width' else extra_height
-            try:
-                held = self._clamp(axis, cells + extra, resolve)
-            except _core.RuntimeRequiredError:
-                # The canvas works out the range on its next frame.
-                return cells
-            return max(0, round_half_away(held) - extra)
+            return self._clamp_picture(axis, cells, extra, resolve)
 
         columns, rows = cells_within_limits(
             source.picture,
@@ -703,24 +698,50 @@ class Placement(_Hooked[DepsT, StateT], _TextModifiers):
         )
         self._is_fitting_image = True
         try:
-            fitted = None
-            if columns == 0 or rows == 0:
-                width, height = image_size(source.picture, columns, rows, source.limit)
-                source.shown_size = None
-            else:
-                fitted = source.fit(columns, rows)
-                if fitted is None:
-                    return
-                width, height = fitted.columns, fitted.rows
-            if 'width' not in self._given_sizes:
-                self._assign('width', width + extra_width)
-            if 'height' not in self._given_sizes:
-                self._assign('height', height + extra_height)
-            if fitted is not None:
-                source.show(fitted)
-                self._canvas._request_frame()
+            self._show_picture(source, columns, rows, extra_width, extra_height)
         finally:
             self._is_fitting_image = False
+
+    def _clamp_picture(
+        self,
+        axis: AxisName,
+        cells: int,
+        extra: int,
+        resolve: Callable[[Bound], float | None],
+    ) -> int:
+        """Hold a size of a picture inside the range of its placement, which has ``extra``."""
+        try:
+            held = self._clamp(axis, cells + extra, resolve)
+        except _core.RuntimeRequiredError:
+            # The canvas works out the range on its next frame.
+            return cells
+        return max(0, round_half_away(held) - extra)
+
+    def _show_picture(
+        self,
+        source: ImageSource,
+        columns: int | None,
+        rows: int | None,
+        extra_width: int,
+        extra_height: int,
+    ) -> None:
+        """Convert a picture to a size, give the placement that size and draw it."""
+        fitted = None
+        if columns == 0 or rows == 0:
+            width, height = image_size(source.picture, columns, rows, source.limit)
+            source.shown_size = None
+        else:
+            fitted = source.fit(columns, rows)
+            if fitted is None:
+                return
+            width, height = fitted.columns, fitted.rows
+        if 'width' not in self._given_sizes:
+            self._assign('width', width + extra_width)
+        if 'height' not in self._given_sizes:
+            self._assign('height', height + extra_height)
+        if fitted is not None:
+            source.show(fitted)
+            self._canvas._request_frame()
 
     def _enforce(self, axis: AxisName) -> None:
         """Hold the current value of an axis inside its range."""

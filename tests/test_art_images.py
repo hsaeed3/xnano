@@ -370,6 +370,14 @@ class TestImageSizeForms:
             write_image(canvas, xnano.Image(striped(), width='wide'), source)
 
 
+@pytest.mark.parametrize('source', ['direct', 'component'])
+def test_a_range_that_asks_for_too_many_cells_is_refused(source):
+    with xnano.new(width=20, height=10) as canvas:
+        picture = xnano.Image(striped(), width=(ParentWidth * 5000, None))
+        with pytest.raises(ValueError, match='width must be a whole number of cells'):
+            write_image(canvas, picture, source)
+
+
 def test_a_centered_picture_is_placed_by_its_resized_width():
     with xnano.new(width=20, height=10) as canvas:
         picture = xnano.Image(striped(), width=(2, ParentWidth // 4), x='center')

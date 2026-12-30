@@ -69,7 +69,7 @@ other from the shape of the picture. You can give them to `load_image()` or to
 | `width=40` | 40 columns, and a height that fits |
 | `height=10` | 10 rows, and a width that fits |
 | `width='50%'` | Half of the canvas |
-| `width=ParentWidth // 4` | The number of columns that the expression gives |
+| `width=ParentWidth // 4` | The number of columns that the expression gives. Import `ParentWidth` from `xnano.expressions`. |
 | `width=(10, 40)` | Its own size, but not less than 10 columns and not more than 40 |
 | `width=40, height=10` | A box of 40 by 10 cells. See [Fit](#fit-an-image-into-a-box-with-fit). |
 

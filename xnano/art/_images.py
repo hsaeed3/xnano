@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Literal, cast
 
 import xnano_core as _core
 from xnano import symbols
-from xnano._internal._axes import to_rgb
+from xnano._internal._axes import check_size, to_rgb
 from xnano._internal._optional import is_image, require
 from xnano._schema._appearance import ColorValue
 from xnano._schema._axes import Axis, AxisName
@@ -673,6 +673,9 @@ def cells_within_limits(
                 width, _ = image_size(picture, None, rows, limit)
                 held_width = clamp('width', width)
                 columns = None if held_width == width else held_width
+    # A range bound can ask for more cells than a buffer holds.
+    check_size(columns, 'width', picture.width)
+    check_size(rows, 'height', picture.height)
     return columns, rows
 
 
