@@ -209,37 +209,42 @@ class _Demo:
     def start(self) -> None:
         """Play the opening animation, then build the pages on the first key."""
         terminal = self.terminal
-        if self.has_images:
-            clip = xnano.load_image(ASSETS / 'luffy.xni')
+        clip = xnano.load_image(ASSETS / 'luffy.xni') if self.has_images else None
+
+        # The terminal draws and reads keys while this program runs. A hook runs between two
+        # frames, so the animation is never on screen before the demo listens for a key.
+        @terminal.hook(on='tick', after=0.0)
+        def open_animation(context: Context) -> None:
+            if clip is not None:
+                self.intro.append(
+                    terminal.screen.write(
+                        clip, x='center', y='center', width='100%', height='100%'
+                    )
+                )
             self.intro.append(
                 terminal.screen.write(
-                    clip, x='center', y='center', width='100%', height='100%'
+                    wordmark(INK if self.has_images else None),
+                    x='center',
+                    y='center',
+                    layer=2,
                 )
             )
-        self.intro.append(
-            terminal.screen.write(
-                wordmark(INK if self.has_images else None),
-                x='center',
-                y='center',
-                layer=2,
+            self.intro.append(
+                terminal.screen.write(
+                    'press any key',
+                    x='center',
+                    y=ParentHeight - 2,
+                    layer=2,
+                    style=Style('#b0a6c8') if self.has_images else Style(dim=True),
+                )
             )
-        )
-        self.intro.append(
-            terminal.screen.write(
-                'press any key',
-                x='center',
-                y=ParentHeight - 2,
-                layer=2,
-                style=Style('#b0a6c8') if self.has_images else Style(dim=True),
-            )
-        )
 
-        @terminal.hook(on='key')
-        def begin(context: Context) -> None:
-            context.hook.remove()
-            for placement in self.intro:
-                placement.remove()
-            self.build()
+            @terminal.hook(on='key')
+            def begin(context: Context) -> None:
+                context.hook.remove()
+                for placement in self.intro:
+                    placement.remove()
+                self.build()
 
     # -- the frame around the pages -----------------------------------------------------
 
