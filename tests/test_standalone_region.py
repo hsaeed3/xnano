@@ -213,3 +213,15 @@ class TestActiveCanvasIsUntouched:
             canvas.clock.step()
             reference = canvas.state_reference(lambda state: state.wide)
             assert xnano.region(Gauge(0.5), width=reference).width == 9
+
+
+@pytest.mark.parametrize('border', [None, 'plain'])
+@pytest.mark.parametrize('box_background', [None, 'red'])
+def test_a_background_given_to_write_colors_every_cell_of_a_box(border, box_background):
+    box = xnano.box(4, 3, border=border, background=box_background)
+    with xnano.new(width=8, height=4) as canvas:
+        canvas.screen.write(box, background='blue')
+        rows = canvas.render(format='ansi').splitlines()[:3]
+        # One blue run of four cells on each row, so every cell of the box is blue.
+        lines = ['┌──┐', '│  │', '└──┘'] if border else ['    '] * 3
+        assert rows == [f'\x1b[0;44m{line}\x1b[0m    \x1b[0m' for line in lines]

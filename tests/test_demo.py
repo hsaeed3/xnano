@@ -187,8 +187,10 @@ def test_a_small_window_asks_for_a_larger_one_and_a_resize_brings_the_page_back(
     assert 'This window has 60 by 20.' in screen.text
     assert '╭time' not in screen.text
     screen.resize(30, 100)
-    assert screen.wait_for('╭time'), screen.text
-    assert 'The demo needs' not in screen.text
+    # One frame can arrive in several reads, so wait for the whole change.
+    assert screen.wait_until(
+        lambda: screen.find('╭time') is not None and screen.find('The demo needs') is None
+    ), screen.text
     screen.press('q')
     assert screen.finish() == 0
 

@@ -347,7 +347,7 @@ class TestDocumentation:
                         texts.append((path.name, node.value.value))
         documents = [
             repository / 'README.md',
-            *sorted((repository / 'docs' / 'learn').rglob('*.md')),
+            *sorted((repository / 'docs' / 'documentation').rglob('*.md')),
         ]
         texts.extend((path.name, path.read_text(encoding='utf-8')) for path in documents)
         broken = sorted(

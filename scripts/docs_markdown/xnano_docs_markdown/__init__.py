@@ -26,7 +26,7 @@ animation; ``figure`` puts the animation on the ``left`` or the ``right``, and `
 
     <features>
     <feature title="Sound" figure="left" light="assets/home/sound-light.gif" dark="assets/home/sound-dark.gif">
-    Notes are plain values, played by [the speaker](learn/index.md).
+    Notes are plain values, played by [the speaker](documentation/overview.md).
     </feature>
     </features>
 

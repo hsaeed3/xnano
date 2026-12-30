@@ -10,7 +10,7 @@ import pytest
 from xnano_image import TerminalImage
 
 import xnano
-from xnano_core import Buffer
+from xnano_core import Buffer, ParentHeight, ParentWidth, TimeElapsed
 
 
 def solid(width: int, height: int, color: tuple[int, int, int]) -> TerminalImage:
@@ -253,3 +253,156 @@ def test_the_decoded_picture_is_the_upstream_image():
     picture = xnano.Image(solid(2, 2, (1, 2, 3)))
     assert isinstance(picture.decoded, TerminalImage)
     assert not hasattr(picture, 'image')
+
+
+@pytest.mark.parametrize(
+    'settings',
+    [{'width': 4}, {'height': 2}, {'width': '50%'}, {'width': 6, 'height': 2}],
+)
+def test_an_image_from_a_component_keeps_its_size(settings):
+    picture = xnano.Image(
+        TerminalImage.from_rgba(8, 8, bytes([255, 0, 0, 255]) * 64), **settings
+    )
+
+    @xnano.writable
+    def shown() -> xnano.Image:
+        return picture
+
+    with xnano.new(width=20, height=10) as canvas:
+        direct = canvas.screen.write(picture)
+        expected = (direct.width, direct.height)
+    with xnano.new(width=20, height=10) as canvas:
+        placement = canvas.screen.write(shown)
+        assert (placement.width, placement.height) == expected
+
+
+def striped() -> TerminalImage:
+    """A 16 by 16 picture whose left half is red and right half is blue."""
+    row = bytes([255, 0, 0, 255]) * 8 + bytes([0, 0, 255, 255]) * 8
+    return TerminalImage.from_rgba(16, 16, row * 16)
+
+
+def write_image(canvas, picture: xnano.Image, source: str):
+    """Write a picture directly, or through a component that returns it."""
+    if source == 'direct':
+        return canvas.screen.write(picture)
+
+    @xnano.writable
+    def shown() -> xnano.Image:
+        return picture
+
+    return canvas.screen.write(shown)
+
+
+def check_whole_picture(canvas, placement, size: tuple[int, int]) -> None:
+    """Check the size, and that both halves of the striped picture are in view."""
+    columns, rows = size
+    assert (placement.width, placement.height) == size
+    first = cell_at(canvas, 0, 0).foreground.to_rgb()
+    last = cell_at(canvas, columns - 1, rows - 1).foreground.to_rgb()
+    assert first is not None and first[0] > 200 > 60 > first[2]
+    assert last is not None and last[2] > 200 > 60 > last[0]
+
+
+@pytest.mark.parametrize('source', ['direct', 'component'])
+class TestImageSizeForms:
+    @pytest.mark.parametrize(
+        ('settings', 'before', 'after'),
+        [
+            ({'width': 10}, (10, 5), (10, 5)),
+            ({'width': '50%'}, (10, 5), (20, 10)),
+            ({'width': ParentWidth // 2}, (10, 5), (20, 10)),
+            ({'height': ParentHeight // 2}, (10, 5), (20, 10)),
+            ({'width': (2, 10)}, (10, 5), (10, 5)),
+            ({'width': (20, None)}, (20, 10), (20, 10)),
+            ({'width': (2, ParentWidth // 4)}, (5, 3), (10, 5)),
+            ({'width': (None, '50%')}, (10, 5), (16, 8)),
+            ({'height': (1, 4)}, (8, 4), (8, 4)),
+            ({'width': (2, 10), 'height': (1, 4)}, (8, 4), (8, 4)),
+            (
+                {'width': ParentWidth // 2, 'fit': 'stretch', 'height': 3},
+                (10, 3),
+                (20, 3),
+            ),
+        ],
+    )
+    def test_the_whole_picture_is_resized(self, source, settings, before, after):
+        with xnano.new(width=20, height=10) as canvas:
+            picture = xnano.Image(striped(), **settings)
+            placement = write_image(canvas, picture, source)
+            check_whole_picture(canvas, placement, before)
+            canvas._runtime.resize(width=40, height=20)
+            canvas.clock.step(delta_seconds=0.05)
+            check_whole_picture(canvas, placement, after)
+            canvas._runtime.resize(width=20, height=10)
+            canvas.clock.step(delta_seconds=0.05)
+            check_whole_picture(canvas, placement, before)
+
+    def test_an_expression_that_follows_time_resizes_the_picture(self, source):
+        with xnano.new(width=20, height=10) as canvas:
+            picture = xnano.Image(striped(), width=4 + TimeElapsed * 10)
+            placement = write_image(canvas, picture, source)
+            canvas.clock.step(delta_seconds=0.6)
+            check_whole_picture(canvas, placement, (10, 5))
+
+    @pytest.mark.parametrize('width', ['50%', ParentWidth // 2, None])
+    def test_a_locked_picture_keeps_its_size(self, source, width):
+        with xnano.new(width=20, height=7) as canvas:
+            picture = xnano.Image(striped(), width=width, lock=True)
+            placement = write_image(canvas, picture, source)
+            size = (placement.width, placement.height)
+            assert size == ((14, 7) if width is None else (10, 5))
+            canvas._runtime.resize(width=8, height=20)
+            canvas.clock.step(delta_seconds=0.05)
+            assert (placement.width, placement.height) == size
+
+    def test_a_width_with_no_cells_shows_nothing_until_it_has_some(self, source):
+        with xnano.new(width=3, height=10) as canvas:
+            picture = xnano.Image(striped(), width=ParentWidth // 4)
+            placement = write_image(canvas, picture, source)
+            assert placement.width == 0
+            canvas._runtime.resize(width=40, height=10)
+            canvas.clock.step(delta_seconds=0.05)
+            check_whole_picture(canvas, placement, (10, 5))
+
+    def test_a_size_that_is_not_an_axis_is_refused(self, source, canvas):
+        with pytest.raises(ValueError, match='width'):
+            write_image(canvas, xnano.Image(striped(), width='wide'), source)
+
+
+@pytest.mark.parametrize('source', ['direct', 'component'])
+def test_a_range_that_asks_for_too_many_cells_is_refused(source):
+    with xnano.new(width=20, height=10) as canvas:
+        picture = xnano.Image(striped(), width=(ParentWidth * 5000, None))
+        with pytest.raises(ValueError, match='width must be a whole number of cells'):
+            write_image(canvas, picture, source)
+
+
+def test_a_centered_picture_is_placed_by_its_resized_width():
+    with xnano.new(width=20, height=10) as canvas:
+        picture = xnano.Image(striped(), width=(2, ParentWidth // 4), x='center')
+        placement = canvas.screen.write(picture)
+        assert (placement.x, placement.width) == (7, 5)
+        canvas._runtime.resize(width=40, height=10)
+        canvas.clock.step(delta_seconds=0.05)
+        assert (placement.x, placement.width) == (15, 10)
+
+
+def test_a_border_goes_around_the_whole_resized_picture():
+    with xnano.new(width=20, height=10) as canvas:
+        picture = xnano.Image(striped(), width=ParentWidth // 2)
+        placement = canvas.screen.write(picture, border='plain')
+        assert (placement.width, placement.height) == (10, 6)
+        last = cell_at(canvas, 8, 4).foreground.to_rgb()
+        assert last is not None and last[2] > 200
+
+
+def test_an_animated_picture_with_an_expression_keeps_playing_after_a_resize():
+    frames = [solid(4, 4, (255, 0, 0)), solid(4, 4, (0, 0, 255))]
+    animation = TerminalImage.from_frames(frames).with_frames_per_second(10)
+    with xnano.new(width=8, height=8) as canvas:
+        placement = canvas.screen.write(xnano.Image(animation, width=ParentWidth // 2))
+        canvas._runtime.resize(width=16, height=8)
+        canvas.clock.step(delta_seconds=0.15)
+        assert (placement.width, placement.height) == (8, 4)
+        assert cell_at(canvas, 7, 3).foreground.to_rgb() == (0, 0, 255)

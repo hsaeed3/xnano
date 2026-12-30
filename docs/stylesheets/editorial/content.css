@@ -19,10 +19,10 @@
 }
 
 .md-typeset {
-    color: var(--xn-ink);
+    color: var(--xn-ink-body);
     font-family: var(--xn-font-text);
     font-size: var(--xn-size-body);
-    line-height: 1.7;
+    line-height: 1.5;
 }
 
 /* ── Masthead ───────────────────────────────────────────────────────────────────────── */
@@ -31,40 +31,20 @@
     padding: 2rem var(--xn-gutter) 1.1rem;
 }
 
-/* The title sits in a hairline box drawn like the header's Get Started action. The box
-   follows the title's lines (see docs/js/heading-box.js), so a short last line gets a short box.
-   The padding is the space on every side between the box and the letters: the title's block is
-   trimmed to the top of its capitals and its last baseline, so the box is its border edge. The
-   box hangs into the margin by its padding and by its first letter's side bearing (measured by
-   the same script), so that letter's ink starts on the text's left edge. */
+/* The title stands on its own, on the text's left edge. Its block is trimmed to the top of
+   its capitals and its last baseline, so the space around it is the masthead's padding. */
 .md-typeset .xn-masthead h1 {
-    --xn-title-padding: 1rem;
-    position: relative;
-    box-sizing: content-box;
-    max-width: 20ch;
-    margin: 0 0 0 calc(-1 * var(--xn-title-padding) - var(--xn-title-bearing, 0px));
-    padding: var(--xn-title-padding);
+    max-width: 24ch;
+    margin: 0;
+    padding: 0;
     border: 0;
     text-box: trim-both cap alphabetic;
     color: var(--xn-ink);
     font-family: var(--xn-font-display);
     font-size: var(--xn-size-title);
     font-weight: 400;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.02em;
     line-height: 1.15;
-}
-
-.xn-heading-box {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-    pointer-events: none;
-    fill: none;
-    stroke: var(--xn-rule-strong);
-    stroke-width: var(--xn-rule);
 }
 
 /* A permalink to the top of the page has nothing to point at, and would sit on the box. */
@@ -94,26 +74,34 @@
     max-width: var(--xn-exhibit);
 }
 
+/* The picture is a terminal screen, so it is framed like a code block and drawn on the code
+   block's color. */
 .xn-body > p > img[src*="assets/examples/"] {
+    box-sizing: border-box;
     width: 100%;
+    border: var(--xn-rule) solid var(--xn-rule-strong);
+    border-radius: var(--xn-radius);
+    background: var(--xn-code-bg);
 }
 
 /* ── Headings: numbered sections under a rule ─────────────────────────────────────── */
-.md-typeset h2,
-.md-typeset h3 {
+/* Every heading is set in the page title's serif, stepping down in size, so a page reads as
+   one hierarchy. */
+.md-typeset :is(h2, h3, h4, h5, h6) {
     color: var(--xn-ink);
+    font-family: var(--xn-font-display);
+    font-weight: 300;
+    letter-spacing: -0.01em;
+    text-transform: none;
 }
 
 .md-typeset h2 {
     position: relative;
-    margin: 3.6rem 0 1rem;
+    margin: 2.4rem 0 0.8rem;
     padding-top: 1.1rem;
-    font-family: var(--xn-font-pixel);
     font-size: var(--xn-size-section);
-    font-variation-settings: "ELSH" var(--xn-pixel-shape);
-    font-weight: 400;
-    letter-spacing: 0;
-    line-height: 1.15;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
 }
 
 .xn-body > h2:first-child {
@@ -132,29 +120,21 @@
     background: var(--xn-rule-subtle);
 }
 
-/* Under the rule, the section's number sits in a hairline box like the header's Get Started
-   action, and the title below it is underlined along its own text. The number is taken out of
-   the flow so the underline stays off it; the title's top padding makes its room. */
+/* Under the rule, the section's number is a small label above its title. The number is taken
+   out of the flow; the title's top padding makes its room. */
 .xn-body > h2:not(.doc-heading) {
-    padding-top: 3.4rem;
+    padding-top: 2.2rem;
     counter-increment: xn-heading;
-    text-decoration-line: underline;
-    text-decoration-color: var(--xn-rule-strong);
-    text-decoration-thickness: var(--xn-rule);
-    text-underline-offset: 0.3em;
 }
 
 .xn-body > h2:not(.doc-heading)::before {
     content: counter(xn-heading, decimal-leading-zero);
     position: absolute;
-    top: 1.1rem;
+    top: 1rem;
     left: 0;
-    padding: 0.3rem 0.45rem;
-    border: var(--xn-rule) solid var(--xn-rule-strong);
-    color: var(--xn-ink-2);
+    color: var(--xn-ink-3);
     font-family: var(--xn-font-pixel);
-    font-size: 0.9rem;
-    font-variation-settings: "ELSH" var(--xn-pixel-shape);
+    font-size: 0.6rem;
     font-weight: 400;
     letter-spacing: 0;
     line-height: 1;
@@ -163,49 +143,37 @@
 /* The section's permalink shows beside its number. */
 .xn-body > h2:not(.doc-heading) .headerlink {
     position: absolute;
-    top: 1.4rem;
-    left: 2.6rem;
+    top: 1rem;
+    left: 1.2rem;
     margin: 0;
-    font-size: 0.9rem;
+    font-size: 0.6rem;
     line-height: 1;
 }
 
-/* Section headings, h2 down, are set in Geist Pixel, stepping down in size. */
 .md-typeset h3 {
-    margin: 1.8rem 0 0.5rem;
-    font-family: var(--xn-font-pixel);
-    font-size: 1.1rem;
-    font-variation-settings: "ELSH" var(--xn-pixel-shape);
+    margin: 1.6rem 0 0.4rem;
+    font-size: 1rem;
     font-weight: 400;
-    letter-spacing: 0;
-    line-height: 1.25;
-}
-
-.md-typeset h4,
-.md-typeset h5,
-.md-typeset h6 {
-    margin: 1.8rem 0 0.5rem;
-    color: var(--xn-ink);
-    font-family: var(--xn-font-pixel);
-    font-variation-settings: "ELSH" var(--xn-pixel-shape);
-    font-weight: 400;
-    letter-spacing: 0;
     line-height: 1.3;
-    text-transform: none;
 }
 
 .md-typeset h4 {
-    font-size: 0.9rem;
+    margin: 1.4rem 0 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 400;
+    line-height: 1.35;
 }
 
-.md-typeset h5 {
+.md-typeset h5,
+.md-typeset h6 {
+    margin: 1.2rem 0 0.4rem;
     color: var(--xn-ink-2);
-    font-size: 0.8rem;
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.4;
 }
 
 .md-typeset h6 {
-    color: var(--xn-ink-2);
-    font-size: 0.8rem;
     font-style: italic;
 }
 
@@ -244,7 +212,7 @@
 }
 
 .md-typeset ol li::marker {
-    font-family: var(--xn-font-mono);
+    font-family: var(--xn-font-pixel);
     font-size: 0.85em;
 }
 
@@ -274,7 +242,7 @@
 .md-typeset figure figcaption {
     margin-top: 0.6rem;
     color: var(--xn-ink-3);
-    font-family: var(--xn-font-mono);
+    font-family: var(--xn-font-pixel);
     font-size: var(--xn-size-label);
     letter-spacing: 0.12em;
     text-transform: uppercase;
@@ -302,7 +270,7 @@
     border: var(--xn-rule) solid var(--xn-rule-subtle);
     background: var(--xn-code-bg);
     color: var(--xn-ink);
-    font-size: 0.82em;
+    font-size: 0.88em;
     word-break: normal;
 }
 
@@ -310,55 +278,86 @@
     color: inherit;
 }
 
-/* A code block: a solid panel that hides the grid. */
+/* A code block: two cels, one laid on the other. The outer one, tinted with the star's color,
+   holds the block's header (its title, or else its language) and its buttons. The inner one,
+   a panel one step above the page, holds the code. The outer corners round by the inset more
+   than the inner ones, so both curves keep the same distance. */
 .md-typeset .highlight {
+    --xn-code-bar: 1.8rem;
+    --xn-cel-inset: var(--xn-space-4);
     position: relative;
-    margin: 1.4em 0 1.6em;
-    border: var(--xn-rule) solid var(--xn-rule-subtle);
-    background: var(--xn-code-bg);
+    margin: 1.2em 0;
+    padding: 0 var(--xn-cel-inset) var(--xn-cel-inset);
+    border: var(--xn-rule) solid color-mix(in srgb, var(--xn-mascot-tint) 24%, var(--xn-rule-subtle));
+    border-radius: calc(var(--xn-radius) + var(--xn-cel-inset)) !important;
+    background: color-mix(in srgb, var(--xn-mascot-tint) 10%, var(--xn-page));
     box-shadow: none;
     overflow: visible;
 }
 
+/* A block with no header keeps the inset above its code too. */
+.md-typeset .highlight:not(:has(> .filename)) {
+    padding-top: var(--xn-cel-inset);
+}
+
 .md-typeset .highlight pre {
     margin: 0;
-    border: 0;
+    border: var(--xn-rule) solid var(--xn-rule-subtle);
+    border-radius: var(--xn-radius) !important;
+    background: var(--xn-code-bg);
     box-shadow: none;
 }
 
 .md-typeset pre > code {
-    padding: 1em 1.2em;
+    padding: var(--xn-space-16);
     background: transparent;
     font-size: 0.66rem;
-    line-height: 1.75;
+    line-height: 1.5;
     scrollbar-color: var(--xn-rule-subtle) transparent;
 }
 
-/* A title the author gives a block (title="..."), set as a plain caption above the code. */
+/* Line numbers: a quiet column before the code, left out of copied text. A one-line block
+   shows none. */
+.md-typeset .highlight [data-linenos]::before {
+    position: static;
+    float: none;
+    margin: 0 var(--xn-space-4) 0 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--xn-ink-3);
+}
+
+.md-typeset .highlight a[href*="#__codelineno"] {
+    color: inherit;
+    text-decoration: none;
+}
+
+.md-typeset .highlight:not(:has(pre > code > span[id^="__span-"] ~ span[id^="__span-"])) [data-linenos]::before {
+    display: none;
+}
+
+/* A terminal block (a command or what it prints) is not numbered. */
+.md-typeset .highlight:is(.language-bash, .language-sh, .language-shell, .language-zsh, .language-console, .language-shell-session) [data-linenos]::before {
+    display: none;
+}
+
+/* The header: the block's title, or else its language, on the outer cel, its text in line
+   with the code. The block's buttons sit at its right end. */
 .md-typeset .highlight > span.filename {
-    display: block;
+    display: flex;
+    align-items: center;
+    height: var(--xn-code-bar);
     margin: 0;
-    padding: 0.55rem 1.2rem 0.5rem;
-    border-bottom: var(--xn-rule) solid var(--xn-rule-subtle);
+    padding: 0 3.6rem 0 calc(var(--xn-space-16) + var(--xn-rule));
+    border: 0;
     background: transparent;
     color: var(--xn-ink-2);
-    font-family: var(--xn-font-text);
-    font-size: 0.62rem;
+    font-family: var(--xn-font-pixel);
+    font-size: 0.6rem;
     font-weight: 400;
     letter-spacing: 0;
     text-transform: none;
-}
-
-/* Line numbers: a solid column that the code scrolls beneath. */
-.md-typeset .highlight [data-linenos]::before {
-    position: sticky;
-    left: -1.2em;
-    z-index: 1;
-    margin-right: 1.2em;
-    padding-right: 0.9em;
-    background: var(--xn-code-bg);
-    box-shadow: inset calc(-1 * var(--xn-rule)) 0 0 var(--xn-rule-subtle);
-    color: var(--xn-ink-3);
 }
 
 .md-typeset .highlight .hll {
@@ -366,12 +365,28 @@
     box-shadow: inset 2px 0 0 var(--xn-accent);
 }
 
-/* Copy and select sit in the header row, small and square. */
+/* Without a header, Copy sits in the code's top corner on the code's own color, so a long
+   line passes under it, and shows while the block is under the pointer or holds the focus
+   (always on touch screens). With a header it stays in the header. */
 .md-typeset .md-code__nav {
-    top: 0.22rem;
-    right: 0.35rem;
-    background: none;
+    top: var(--xn-space-8);
+    right: var(--xn-space-8);
+    padding: 0;
+    background: var(--xn-code-bg);
     box-shadow: none;
+    transition: opacity var(--xn-speed) var(--xn-ease);
+}
+
+@media (hover: hover) {
+    .md-typeset .highlight:not(:hover, :focus-within) .md-code__nav {
+        opacity: 0;
+    }
+}
+
+.md-typeset .highlight:has(> .filename) .md-code__nav {
+    top: calc((var(--xn-code-bar) - 1.5em) / 2 - var(--xn-code-bar) - var(--xn-rule));
+    background: transparent;
+    opacity: 1;
 }
 
 .md-typeset .md-code__button,
@@ -386,42 +401,58 @@
     color: var(--xn-ink);
 }
 
-/* ── Tables: technical specifications ──────────────────────────────────────────────── */
+/* ── Tables: a solid panel in a hairline frame ──────────────────────────────────────── */
+/* A table is a compact panel that hides the grid, like a code block. Its column titles sit
+   on a light tint of ink in a header row, and hairlines divide the rows. The table starts on
+   the text's left edge. */
 .md-typeset__scrollwrap {
-    margin: 2em 0;
+    margin: 1.2em 0;
 }
 
 .md-typeset__table {
     width: 100%;
+    margin: 0;
+    padding: 0;
 }
 
 .md-typeset table:not([class]) {
     display: table;
     width: 100%;
-    border: 0;
-    border-top: var(--xn-rule) solid var(--xn-ink);
-    border-bottom: var(--xn-rule) solid var(--xn-rule-strong);
-    background: transparent;
+    border: var(--xn-rule) solid var(--xn-rule-subtle);
+    border-collapse: separate;
+    border-spacing: 0;
+    background: var(--xn-sheet);
     font-size: 0.7rem;
+    line-height: 1.5;
+}
+
+.md-typeset table:not([class]) :is(th, td) {
+    padding: var(--xn-space-8) var(--xn-space-12);
+    vertical-align: top;
 }
 
 .md-typeset table:not([class]) th {
-    padding: 0.65rem 1rem 0.55rem 0;
-    border-bottom: var(--xn-rule) solid var(--xn-rule-strong);
-    background: transparent;
-    color: var(--xn-ink-2);
-    font-family: var(--xn-font-mono);
-    font-size: 0.5rem;
-    font-weight: 400;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    vertical-align: bottom;
+    min-width: 0;
+    border-bottom: var(--xn-rule) solid var(--xn-rule-subtle);
+    background: color-mix(in srgb, var(--xn-ink) 5%, var(--xn-sheet));
+    color: var(--xn-ink);
+    font-family: var(--xn-font-text);
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+/* The header row's tint follows the table's rounded top corners. */
+.md-typeset table:not([class]) tr:first-child > th:first-child {
+    border-top-left-radius: calc(var(--xn-radius) - var(--xn-rule)) !important;
+}
+
+.md-typeset table:not([class]) tr:first-child > th:last-child {
+    border-top-right-radius: calc(var(--xn-radius) - var(--xn-rule)) !important;
 }
 
 .md-typeset table:not([class]) td {
-    padding: 0.7rem 1rem 0.7rem 0;
     border-top: var(--xn-rule) solid var(--xn-rule-subtle);
-    vertical-align: top;
 }
 
 .md-typeset table:not([class]) tbody tr:first-child td {
@@ -433,7 +464,7 @@
 }
 
 .md-typeset table:not([class]) tbody tr:hover {
-    background: var(--xn-accent-wash);
+    background: color-mix(in srgb, var(--xn-ink) 3%, var(--xn-sheet));
     box-shadow: none;
 }
 
@@ -442,6 +473,115 @@
     border: 0;
     background: none;
     font-size: 0.95em;
+}
+
+/* ── Cards: compact panels like the tables ──────────────────────────────────────────── */
+/* A card is a panel in a hairline frame. Its first line is its title, after a small icon,
+   and the title's link covers the whole card, so the card answers the pointer as one piece.
+   Its text is muted, and code in it is plain. */
+.md-typeset .grid {
+    gap: var(--xn-space-12);
+    margin: 1.2em 0;
+}
+
+.md-typeset .grid.cards > ul > li,
+.md-typeset .grid > .card {
+    position: relative;
+    padding: var(--xn-space-12) var(--xn-space-16) var(--xn-space-16);
+    border: var(--xn-rule) solid var(--xn-rule-subtle);
+    background: var(--xn-sheet);
+    box-shadow: none;
+    color: var(--xn-ink-2);
+    font-size: 0.7rem;
+    line-height: 1.5;
+    transition:
+        background-color var(--xn-speed) var(--xn-ease),
+        border-color var(--xn-speed) var(--xn-ease);
+}
+
+.md-typeset .grid.cards > ul > li:is(:hover, :focus-within),
+.md-typeset .grid > .card:is(:hover, :focus-within) {
+    border-color: var(--xn-rule-strong);
+    background: color-mix(in srgb, var(--xn-ink) 3%, var(--xn-sheet));
+    box-shadow: none;
+}
+
+/* The rule the markdown draws under a title: the space under the title does its job. */
+.md-typeset .grid.cards > ul > li > hr,
+.md-typeset .grid > .card > hr {
+    display: none;
+}
+
+.md-typeset .grid.cards > ul > li > :is(p, ul, ol),
+.md-typeset .grid > .card > :is(p, ul, ol) {
+    margin: 0;
+}
+
+.md-typeset .grid.cards > ul > li > * + :is(p, ul, ol),
+.md-typeset .grid > .card > * + :is(p, ul, ol) {
+    margin-top: 0.5em;
+}
+
+.md-typeset .grid.cards > ul > li > p:first-child,
+.md-typeset .grid > .card > p:first-child {
+    display: flex;
+    align-items: center;
+    gap: var(--xn-space-8);
+    margin-bottom: var(--xn-space-4);
+    color: var(--xn-ink);
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.md-typeset .grid.cards > ul > li > p:first-child + *,
+.md-typeset .grid > .card > p:first-child + * {
+    margin-top: 0;
+}
+
+.md-typeset :is(.grid.cards > ul > li, .grid > .card) > p:first-child strong {
+    font-weight: 500;
+}
+
+.md-typeset :is(.grid.cards > ul > li, .grid > .card) > p:first-child :is(.twemoji, svg) {
+    flex: none;
+    width: 0.8rem;
+    height: 0.8rem;
+    color: var(--xn-ink-3);
+    transition: color var(--xn-speed) var(--xn-ease);
+}
+
+.md-typeset :is(.grid.cards > ul > li, .grid > .card):is(:hover, :focus-within) > p:first-child :is(.twemoji, svg) {
+    color: var(--xn-ink);
+}
+
+.md-typeset :is(.grid.cards > ul > li, .grid > .card) > p:first-child .twemoji svg {
+    width: 100%;
+    height: 100%;
+}
+
+/* The title's link spreads over the card; other links in the card sit above it. */
+.md-typeset :is(.grid.cards > ul > li, .grid > .card) > p:first-child a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.md-typeset :is(.grid.cards > ul > li, .grid > .card) > p:first-child a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.md-typeset :is(.grid.cards > ul > li, .grid > .card) > :not(:first-child) a {
+    position: relative;
+    z-index: 1;
+}
+
+.md-typeset :is(.grid.cards > ul > li, .grid > .card) :not(pre) > code {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--xn-ink);
+    font-size: 0.9em;
 }
 
 /* ── Admonitions: a faint tint and a hairline in the color of their kind ───────────── */
@@ -457,7 +597,7 @@
     background-color: color-mix(in srgb, var(--xn-admonition-color) 7%, transparent) !important;
     box-shadow: none;
     color: var(--xn-ink);
-    font-size: 0.78rem;
+    font-size: 0.7rem;
 }
 
 .md-typeset :is(.admonition, details):is(.note, .info, .todo) {
@@ -578,7 +718,7 @@
 
 .md-typeset .tabbed-labels > label {
     color: var(--xn-ink-2);
-    font-family: var(--xn-font-mono);
+    font-family: var(--xn-font-pixel);
     font-size: 0.58rem;
     font-weight: 400;
     transition: color var(--xn-speed) var(--xn-ease);
@@ -617,7 +757,7 @@
     border: var(--xn-rule) solid var(--xn-rule-strong);
     background: transparent !important;
     color: var(--xn-ink-2) !important;
-    font-family: var(--xn-font-mono);
+    font-family: var(--xn-font-pixel);
     font-size: 0.48rem;
     font-weight: 400;
     letter-spacing: 0.14em;
@@ -643,7 +783,7 @@
 
 .md-typeset .doc-section-title {
     color: var(--xn-ink-2);
-    font-family: var(--xn-font-mono);
+    font-family: var(--xn-font-pixel);
     font-size: var(--xn-size-label);
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -701,11 +841,6 @@
         padding-top: 1.8rem;
         padding-bottom: 1.6rem;
     }
-
-    .md-typeset .xn-masthead h1 {
-        --xn-title-padding: 0.7rem;
-    }
-
 }
 
 /* ── Code comments (js/code-notes.js) ──────────────────────────────────────────────── */
@@ -727,17 +862,34 @@
     font-family: var(--xn-font-mono);
 }
 
+/* A block with notes: the line numbers of each run of lines a note explains sit on one rounded
+   pill tinted with the note's color, and the code stays plain. Pointing at a marked line
+   deepens its note's pills and lays a faint wash across its lines. */
+.xn-noted {
+    --xn-note-room: 6px;
+}
+
 .xn-noted pre > code {
     position: relative;
     z-index: 1;
 }
 
-.xn-noted [data-xn-note]:focus,
+/* Every line is a full row, so a run's rows and the gap opened under them line up. */
+.xn-noted pre > code > span[id^="__span-"],
+.xn-note__gap {
+    display: block;
+}
+
+.xn-noted [data-xn-run] {
+    cursor: pointer;
+}
+
+/* The first line of a run is its button: the box shows its focus. */
+.xn-noted [data-xn-run]:focus,
 .xn-noted .xn-term:focus {
     outline: none;
 }
 
-.xn-noted [data-xn-note]:focus-visible,
 .xn-noted .xn-term:focus-visible {
     outline: var(--xn-rule) solid var(--xn-ink-3);
     outline-offset: 2px;
@@ -746,52 +898,130 @@
 .xn-notes {
     position: absolute;
     inset: 0;
+    z-index: 2;
     pointer-events: none;
 }
 
-/* A marked line: a hairline in the margin, and while its note is open a faint wash behind
-   its code, never across the whole line. Both stay neutral unless the tag sets a color. */
-.xn-note__rule,
-.xn-note__wash {
-    --xn-note-color: var(--xn-ink);
+/* The boxes sit under the code, so the text stays crisp over them. */
+.xn-notes--under {
+    z-index: 0;
+}
+
+.xn-noted-line,
+.xn-note__box,
+.xn-note__panel {
+    --xn-note-color: var(--xn-ink-2);
+}
+
+.xn-note__box,
+.xn-note__panel {
     position: absolute;
-    z-index: 2;
 }
 
-.xn-note__rule {
-    left: 0;
-    width: var(--xn-rule);
-    background: color-mix(in srgb, var(--xn-note-color) 35%, transparent);
+/* The pill: each marked line's number on the note's tint, rounded at the run's two ends. */
+.md-typeset .highlight .xn-noted-line [data-linenos]::before {
+    display: inline-block;
+    margin-left: calc(-1 * var(--xn-space-4));
+    padding: 0 var(--xn-space-4);
+    background: color-mix(in srgb, var(--xn-note-color) 18%, transparent);
+    color: var(--xn-note-color);
     transition: background-color var(--xn-speed) var(--xn-ease);
 }
 
-.xn-note__rule.is-active {
-    background: var(--xn-note-color);
+.md-typeset .highlight .xn-run-first [data-linenos]::before {
+    border-top-left-radius: var(--xn-radius) !important;
+    border-top-right-radius: var(--xn-radius) !important;
 }
 
-.xn-note__wash {
-    transition: background-color var(--xn-speed) var(--xn-ease);
+.md-typeset .highlight .xn-run-last [data-linenos]::before {
+    border-bottom-left-radius: var(--xn-radius) !important;
+    border-bottom-right-radius: var(--xn-radius) !important;
 }
 
-.xn-note__wash.is-active {
+.md-typeset .highlight .xn-noted-line:is(.is-hovered, .xn-note-open) [data-linenos]::before {
+    background: color-mix(in srgb, var(--xn-note-color) 34%, transparent);
+}
+
+/* The wash: a faint tint of the note's color across its lines, while they are pointed at or the
+   note is open. When the run has the focus, a ring of the note's color goes around it. */
+.xn-note__box {
     background: color-mix(in srgb, var(--xn-note-color) 7%, transparent);
+    opacity: 0;
+    transition: opacity var(--xn-speed) var(--xn-ease);
 }
 
-/* The tooltip: a plain sheet with one border, set like a marginal note. */
+.xn-note__box:is(.is-hovered, .is-open) {
+    opacity: 1;
+}
+
+.xn-note__box.is-focused {
+    opacity: 1;
+    outline: var(--xn-rule) solid var(--xn-note-color);
+    outline-offset: calc(-1 * var(--xn-rule));
+}
+
+/* An open note: a panel right under its lines, starting where their code starts, on a faint
+   tint of the note's color. The code below moves down to make room for it. */
+.xn-note__panel {
+    z-index: 1;
+    right: var(--xn-space-12);
+    margin: var(--xn-space-4) 0 var(--xn-space-4);
+    padding: var(--xn-space-8) var(--xn-space-12);
+    background: color-mix(in srgb, var(--xn-note-color) 9%, var(--xn-code-bg));
+    color: var(--xn-ink);
+    font-family: var(--xn-font-text);
+    font-size: 0.64rem;
+    line-height: 1.5;
+    pointer-events: auto;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+        opacity 150ms var(--xn-ease),
+        visibility 0s linear 150ms;
+}
+
+.xn-note__panel.is-open {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 150ms var(--xn-ease);
+}
+
+.md-typeset .xn-note__panel :not(pre) > code {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--xn-ink);
+    font-size: 0.92em;
+}
+
+.md-typeset .xn-note__panel :is(p, ul, ol) {
+    margin: 0 0 0.5em;
+}
+
+.md-typeset .xn-note__panel > :last-child,
+.md-typeset .xn-note__panel :is(p, ul, ol, dd > *):last-child {
+    margin-bottom: 0;
+}
+
+.md-typeset .xn-note__panel > .xn-definitions {
+    margin-top: var(--xn-space-8);
+}
+
+/* A term's definition: a small sheet with one border, just under the term. */
 .xn-tooltip {
     position: absolute;
     top: 0;
     left: 0;
     z-index: 8;
     width: max-content;
-    min-width: min(13rem, calc(100% - 1.5rem));
-    padding: 0.8rem 1rem 0.85rem;
+    min-width: min(10rem, calc(100% - 1.5rem));
+    padding: var(--xn-space-8) var(--xn-space-12);
     border: var(--xn-rule) solid var(--xn-rule-strong);
     background: var(--xn-sheet);
     color: var(--xn-ink);
     font-family: var(--xn-font-text);
-    font-size: 0.64rem;
-    line-height: 1.65;
+    font-size: 0.62rem;
+    line-height: 1.5;
     opacity: 0;
     pointer-events: none;
     visibility: hidden;
@@ -805,10 +1035,9 @@
     visibility: visible;
 }
 
-.xn-tooltip > * + *,
-.xn-tooltip__note > :not(.xn-definitions) ~ .xn-definitions {
-    margin-top: 0.65rem;
-    padding-top: 0.65rem;
+.xn-tooltip > * + * {
+    margin-top: var(--xn-space-8);
+    padding-top: var(--xn-space-8);
     border-top: var(--xn-rule) solid var(--xn-rule-subtle);
 }
 

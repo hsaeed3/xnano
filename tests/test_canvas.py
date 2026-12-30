@@ -843,7 +843,7 @@ class TestRemovedNames:
         roots = [
             REPOSITORY / 'xnano',
             REPOSITORY / 'tests',
-            REPOSITORY / 'docs' / 'learn',
+            REPOSITORY / 'docs' / 'documentation',
         ]
         paths = [REPOSITORY / 'README.md']
         for root in roots:

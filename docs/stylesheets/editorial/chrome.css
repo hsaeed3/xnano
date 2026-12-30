@@ -26,49 +26,119 @@
     display: flex;
     align-items: center;
     gap: 1.8rem;
-    height: 3.2rem;
-    padding: 0 1.2rem;
+    height: var(--xn-header-height);
+    /* The wordmark starts on the same line as the index's titles. */
+    padding: 0 1.2rem 0 var(--xn-space-12);
+}
+
+/* The star (js/mascot.js): pixels in four bands of one color, taken from the scheme in use.
+   Its size is its height; the width follows the 16 × 14 drawing. */
+.xn-mascot {
+    --xn-mascot-size: 1.1rem;
+    display: inline-block;
+    flex: none;
+    width: calc(var(--xn-mascot-size) * 16 / 14);
+    height: var(--xn-mascot-size);
+}
+
+/* The drawing is redrawn on every frame of an animation. It never takes the pointer, so a
+   click that starts on one frame and ends on the next still reaches the link around it. */
+/* In the header's link the star is only a picture: clicks go to the link. */
+.xn-wordmark .xn-mascot {
+    pointer-events: none;
+}
+
+.xn-mascot svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+
+[data-md-color-scheme="slate"] .xn-mascot {
+    --xn-mascot-band-0: var(--xn-mascot-dark-0);
+    --xn-mascot-band-1: var(--xn-mascot-dark-1);
+    --xn-mascot-band-2: var(--xn-mascot-dark-2);
+    --xn-mascot-band-3: var(--xn-mascot-dark-3);
+}
+
+[data-md-color-scheme="default"] .xn-mascot {
+    --xn-mascot-band-0: var(--xn-mascot-light-0);
+    --xn-mascot-band-1: var(--xn-mascot-light-1);
+    --xn-mascot-band-2: var(--xn-mascot-light-2);
+    --xn-mascot-band-3: var(--xn-mascot-light-3);
+}
+
+/* The star's color as one tint, for the parts of the page that take it: the frames of code
+   blocks. Until the script sets the color, the tint is a quiet gray. */
+[data-md-color-scheme="slate"] {
+    --xn-mascot-tint: var(--xn-mascot-dark-1, var(--xn-ink-3));
+}
+
+[data-md-color-scheme="default"] {
+    --xn-mascot-tint: var(--xn-mascot-light-1, var(--xn-ink-3));
+}
+
+/* The homepage's header has no wordmark: the page is xnano's own, and the star stands on the
+   demo's command instead. */
+body:has(.xn-home) .xn-header .xn-wordmark {
+    display: none;
 }
 
 .xn-wordmark {
     display: flex;
     align-items: center;
-    height: 2rem;
+    gap: var(--xn-space-8);
     color: var(--xn-ink);
-    font-family: var(--xn-font-display);
-    font-size: 1.3rem;
-    font-weight: 600;
-    letter-spacing: -0.03em;
+    font-family: var(--xn-font-pixel);
+    font-size: 1.2rem;
+    font-weight: 400;
+    letter-spacing: 0;
     line-height: 1;
     text-decoration: none;
 }
 
+/* The sections are tabs: a muted title, a light tint under the pointer, and the section
+   being read set in ink on a deeper tint, like the index's rows. */
 .xn-header__links {
     display: flex;
     align-items: center;
-    gap: 1.7rem;
+    gap: var(--xn-space-4);
     margin: 0 0 0 auto;
     padding: 0;
     list-style: none;
 }
 
 .xn-header__link {
+    display: inline-flex;
+    align-items: center;
+    height: 1.4rem;
+    padding: 0 var(--xn-space-12);
     color: var(--xn-ink-2);
-    font-family: var(--xn-font-mono);
-    font-size: 0.58rem;
-    letter-spacing: 0.04em;
+    font-family: var(--xn-font-pixel);
+    font-size: 0.64rem;
+    letter-spacing: 0;
     line-height: 1;
+    text-decoration: none;
+    transition:
+        background-color var(--xn-speed) var(--xn-ease),
+        color var(--xn-speed) var(--xn-ease);
 }
 
 .xn-header__link:hover,
 .xn-header__link:focus-visible {
+    background-color: var(--xn-tint-hover);
     color: var(--xn-ink);
 }
 
 .xn-header__link[aria-current="page"] {
-    --xn-underline-color: var(--xn-accent);
-    background-size: 100% var(--xn-rule);
+    background-color: var(--xn-tint-current);
     color: var(--xn-ink);
+}
+
+.xn-header__link:active {
+    background-color: var(--xn-tint-pressed);
 }
 
 /* Palette and search: square icon buttons sharing the wordmark's center line. */
@@ -118,7 +188,7 @@
     background: transparent;
     box-shadow: none;
     color: var(--xn-ink-3);
-    font-family: var(--xn-font-mono);
+    font-family: var(--xn-font-pixel);
     font-size: 0.56rem;
     letter-spacing: 0.04em;
     transition:
@@ -163,7 +233,7 @@
     padding: 0 0.75rem;
     border: var(--xn-rule) solid var(--xn-rule-strong);
     color: var(--xn-ink);
-    font-family: var(--xn-font-mono);
+    font-family: var(--xn-font-pixel);
     font-size: 0.58rem;
     line-height: 1;
     text-decoration: none;
@@ -204,7 +274,7 @@
     background: transparent;
     border-bottom: var(--xn-rule) solid var(--xn-rule-subtle);
     color: var(--xn-ink-2);
-    font-family: var(--xn-font-mono);
+    font-family: var(--xn-font-pixel);
     font-size: var(--xn-size-label);
     letter-spacing: 0.12em;
     text-transform: uppercase;
@@ -218,24 +288,32 @@
 }
 
 /* ── The page: one open grid on the dotted ground, its columns divided by fine rules ── */
+/* The page fills the window between the header and the footer, so a short page keeps its
+   footer in view and its margins reach down to the footer. */
+.md-main {
+    display: flex;
+    flex-direction: column;
+}
+
 .md-main__inner {
     position: relative;
-    min-height: calc(100vh - 3.25rem);
+    flex-grow: 1;
+    width: 100%;
     margin-top: 0;
     padding-top: 0.4rem;
     background: transparent;
     box-shadow: none;
 }
 
-/* The margins end with the article: the sticky index and contents never reach the footer. */
+/* The margins end where the footer starts: the sticky index and contents never cover it. */
 .md-main__inner:not(:has(.xn-home)) {
     overflow: visible clip;
 }
 
 /* ── The index and the contents: the page's two margins ────────────────────────────── */
 .md-sidebar {
-    top: 3.25rem;
-    width: 11.5rem;
+    top: calc(var(--xn-header-height) + var(--xn-rule));
+    width: var(--xn-index-width);
 }
 
 .md-sidebar--secondary {
@@ -252,6 +330,21 @@
     box-shadow: inset var(--xn-rule) 0 0 var(--xn-rule-subtle);
 }
 
+/* A margin taller than the room between the header and the footer scrolls on its own, so
+   every row stays reachable. docs/js/construction.js measures that room as the page
+   scrolls; until it does, the margin takes the window below the header. */
+@media (min-width: 76.25em) {
+    .md-sidebar--primary .md-sidebar__scrollwrap {
+        max-height: var(--xn-margin-height, calc(100vh - var(--xn-header-height) - var(--xn-rule)));
+    }
+}
+
+@media (min-width: 60em) {
+    .md-sidebar--secondary .md-sidebar__scrollwrap {
+        max-height: var(--xn-margin-height, calc(100vh - var(--xn-header-height) - var(--xn-rule)));
+    }
+}
+
 .md-sidebar__inner {
     padding: 1.3rem 1rem 2rem;
 }
@@ -264,29 +357,6 @@
 
 .md-nav__source {
     display: none !important;
-}
-
-/* Page icons and emoji stay, small and quiet, hanging in the gutter before their titles
-   so every title starts on the same line. */
-.md-nav__link {
-    position: relative;
-}
-
-.md-nav__link > svg:first-child,
-.md-nav__link > .twemoji {
-    position: absolute;
-    top: 50%;
-    left: -1.05rem;
-    transform: translateY(-50%);
-    flex: none;
-    width: 0.68rem;
-    height: 0.68rem;
-    color: var(--xn-ink-3);
-    fill: currentColor;
-}
-
-.md-nav__link--active > svg:first-child {
-    color: var(--xn-ink);
 }
 
 .md-nav__list {
@@ -336,65 +406,132 @@
     background-size: 100% var(--xn-rule);
 }
 
-/* ── The index: chapters as boxes that hold their pages ─────────────────────────────────
-   Each chapter is a hairline box whose title spans its width; while the chapter is open its
-   pages sit in the same box, under a rule, so they read as its contents. Every entry is a
-   rectangle with its icon inside at the left. An entry under the pointer, and an open chapter
-   or group, takes a light tint of the sheet, a pressed entry a deeper one, and the page being
-   read is inverted. Every change fades. */
+/* ── The index: one column of rows, chapters that fold ──────────────────────────────────
+   Every entry is a compact row that spans the whole column, edge to edge, and every title
+   starts at the same left edge. A chapter's title is a row in ink with a plus or minus at its
+   end, and its pages follow directly under it. A group inside a chapter hangs its pages from
+   a hairline. A row under the pointer takes a light tint of ink, a pressed row a deeper one,
+   and the page being read a tint between the two. Chapters and groups slide open and closed,
+   and every change fades. */
+/* The first row sits a short step under the header: the theme's own space above the
+   sidebar gives way to the index's padding. */
 .md-sidebar--primary {
-    --xn-entry-tint: color-mix(in srgb, var(--xn-ink) 6%, var(--xn-sheet));
-    --xn-entry-pressed: color-mix(in srgb, var(--xn-ink) 12%, var(--xn-sheet));
+    padding-top: 0;
+}
+
+.md-sidebar--primary .md-sidebar__inner {
+    padding: var(--xn-space-8) 0 var(--xn-space-40);
+}
+
+.md-sidebar--primary .md-nav--primary {
+    margin: 0;
+}
+
+/* The theme indents every nested list in the drawer; here a chapter's pages start under
+   its title at every width. */
+.md-sidebar--primary .md-nav .md-nav__list {
+    gap: 0;
+    margin: 0;
+    padding: 0;
+}
+
+/* Rows sit flush against each other, so the pages at the top of the index read as one list.
+   Only a chapter keeps a small space above it, and so does a page that follows a chapter. */
+.md-sidebar--primary .md-nav--primary > .md-nav__list {
+    gap: 0;
 }
 
 .md-sidebar--primary .md-nav--primary > .md-nav__list > .md-nav__item {
-    margin-top: 0.75rem;
-    border: var(--xn-rule) solid var(--xn-rule-strong);
+    margin: 0;
 }
 
-.md-sidebar--primary .md-nav--primary > .md-nav__list > .md-nav__item:first-child {
-    margin-top: 0;
+.md-sidebar--primary .md-nav--primary > .md-nav__list > .md-nav__item--nested:not(:first-child),
+.md-sidebar--primary .md-nav--primary > .md-nav__list > .md-nav__item--nested + .md-nav__item {
+    margin-top: var(--xn-space-12);
+}
+
+/* The homepage comes first in the nav, for the previous and next links. The header's wordmark
+   leads there, so the index leaves it out. */
+.md-sidebar--primary .md-nav--primary > .md-nav__list > .md-nav__item:first-child:not(.md-nav__item--nested) {
+    display: none;
 }
 
 .md-sidebar--primary .md-nav__link {
-    margin: 1px 0 0;
-    padding: 0.28rem 0.5rem 0.28rem 1.55rem;
+    align-items: center;
+    gap: var(--xn-space-8);
+    margin: 0;
+    padding: var(--xn-space-4) var(--xn-space-12);
+    color: var(--xn-ink-2);
+    font-size: 13.5px;
+    line-height: 1.35;
+    outline-offset: calc(-1 * var(--xn-rule));
     transition:
         background-color var(--xn-speed) var(--xn-ease),
         color var(--xn-speed) var(--xn-ease);
 }
 
-.md-sidebar--primary .md-nav__link > :is(svg, .twemoji):first-child {
-    left: 0.5rem;
+/* A page's icon sits at the end of its row, a step smaller than the title and centered on
+   it, in a fixed square so every icon lines up. The icon keeps its own drawing: outlined
+   icons stay outlines and filled ones stay filled. On the page being read the square turns
+   to ink and the icon to the sheet's color. */
+.md-sidebar--primary .md-nav__link > svg:first-child {
+    order: 1;
+    flex: none;
+    width: 0.78rem;
+    height: 0.78rem;
+    padding: 0.09rem;
+    color: var(--xn-ink-3);
+    opacity: 1;
+    transition:
+        background-color var(--xn-speed) var(--xn-ease),
+        color var(--xn-speed) var(--xn-ease);
 }
 
-/* An entry with no icon, and no plus or minus, keeps no room for one. */
-.md-sidebar--primary .md-nav__link:not(:has(> :is(svg, .twemoji):first-child, > .md-nav__icon)) {
-    padding-left: 0.5rem;
-}
-
-.md-sidebar--primary .md-nav--primary > .md-nav__list > .md-nav__item > .md-nav__link {
-    display: flex;
-    align-items: center;
-    gap: 0;
-    margin: 0;
-    padding: 0.42rem 0.55rem;
+.md-sidebar--primary .md-nav__link:is(:hover, :focus-visible) > svg:first-child {
     color: var(--xn-ink);
-    font-size: 0.7rem;
-    font-weight: 400;
-    letter-spacing: 0;
-    text-transform: none;
 }
 
-/* Chapters are named by their title alone; a page's icon shows only on its own row. */
-.md-sidebar--primary .md-nav--primary > .md-nav__list > .md-nav__item > .md-nav__link > :is(svg, .twemoji):first-child {
-    display: none;
+/* The page being read colors its icon with the star's shade for this page load. */
+.md-sidebar--primary .md-nav__item .md-nav__link--active > svg:first-child {
+    background-color: transparent;
+    color: var(--xn-mascot-tint);
 }
 
-.md-sidebar--primary .md-nav--primary > .md-nav__list > .md-nav__item > .md-nav > .md-nav__list {
+/* A `break` entry of the index: a space between two groups of links, with a title when it has
+   one. It holds no link and no toggle, in the index itself or inside a chapter. */
+.md-sidebar--primary .md-nav .md-nav__break {
+    height: var(--xn-space-12);
     margin: 0;
-    padding: 0.25rem;
-    border-top: var(--xn-rule) solid var(--xn-rule-strong);
+    padding: 0;
+}
+
+.md-sidebar--primary .md-nav .md-nav__break--titled {
+    height: auto;
+}
+
+.md-sidebar--primary .md-nav__break-title {
+    display: block;
+    padding: calc(var(--xn-space-12) / 2) var(--xn-space-12) var(--xn-space-4);
+    color: var(--xn-ink-3);
+    font-family: var(--xn-font-mono);
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+/* The title fills the row up to the icon. No underline: the row's tint answers the pointer. */
+.md-sidebar--primary .md-nav__link .md-ellipsis {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-bottom: 0;
+    background-image: none;
+}
+
+/* A chapter's title is in ink at the size of every other row: only its shade and the space
+   around it set it apart from the pages. The pixel face has one weight, so the theme's bold
+   chapter titles stay regular. */
+.md-sidebar--primary .md-nav--primary > .md-nav__list > .md-nav__item--nested > .md-nav__link {
+    color: var(--xn-ink);
+    font-weight: 400;
 }
 
 /* Every chapter folds from its title, at every width. js/construction.js decides which
@@ -417,8 +554,42 @@
     content: "\2212" !important;
 }
 
-.md-sidebar--primary .md-nav--primary > .md-nav__list > .md-nav__item--section > .md-nav__toggle:not(:checked) ~ .md-nav {
-    display: none;
+/* Folding: a closed chapter or group keeps its pages in a row of no height, and opening it
+   grows that row to its full height. The pages fade with it, and a closed one cannot be
+   reached with Tab. */
+.md-sidebar--primary .md-nav__item--nested > .md-nav {
+    display: grid;
+    grid-template-rows: 0fr;
+    margin: 0;
+    visibility: hidden;
+    opacity: 0;
+    transition: none;
+}
+
+.md-sidebar--primary .md-nav__item--nested > .md-nav__toggle:checked ~ .md-nav {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    opacity: 1;
+}
+
+.md-sidebar--primary .md-nav__item--nested > .md-nav > .md-nav__list {
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* Folding moves only once the index shows its first state, so a page never opens with
+   chapters sliding into place. */
+.md-sidebar--primary .md-nav--primary[data-xn-folding] .md-nav__item--nested > .md-nav {
+    transition:
+        grid-template-rows var(--xn-speed) var(--xn-ease),
+        opacity var(--xn-speed) var(--xn-ease),
+        visibility 0s linear var(--xn-speed);
+}
+
+.md-sidebar--primary .md-nav--primary[data-xn-folding] .md-nav__item--nested > .md-nav__toggle:checked ~ .md-nav {
+    transition:
+        grid-template-rows var(--xn-speed) var(--xn-ease),
+        opacity var(--xn-speed) var(--xn-ease);
 }
 
 /* Expandable entries: a quiet plus that becomes a minus when open. */
@@ -427,6 +598,8 @@
     width: auto;
     height: auto;
     margin-left: auto;
+    font-size: inherit;
+    line-height: 1;
 }
 
 .md-nav__icon::after,
@@ -440,7 +613,7 @@
     mask-image: none !important;
     color: var(--xn-ink-3);
     font-family: var(--xn-font-mono);
-    font-size: 0.62rem;
+    font-size: 0.68rem;
     font-weight: 400;
     line-height: 1;
     transform: none !important;
@@ -462,80 +635,52 @@ label.md-nav__link {
     user-select: none;
 }
 
-/* A group inside a chapter: an entry like its pages, with its plus or minus where a page's
-   icon sits. Its own pages hang under it, a hairline from its plus marking the depth. */
+/* A group inside a chapter: a row in ink like a chapter's title, its pages hanging from a
+   hairline drawn under the start of its title. */
 .md-sidebar--primary .md-nav__item--nested:not(.md-nav__item--section) > .md-nav__link {
     color: var(--xn-ink);
     cursor: pointer;
 }
 
-.md-sidebar--primary .md-nav__item--nested:not(.md-nav__item--section) > .md-nav__link .md-nav__icon {
-    position: absolute;
-    top: 50%;
-    left: 0.5rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 0.68rem;
-    height: 0.68rem;
-    margin: 0;
-    line-height: 1;
-    transform: translateY(-50%);
-}
-
-.md-sidebar--primary .md-nav__item--nested:not(.md-nav__item--section) > .md-nav__link .md-nav__icon::after {
-    display: block;
+/* The theme narrows the end of a foldable row; its plus keeps the same margin as the text. */
+.md-sidebar--primary .md-nav__item.md-nav__item--nested > .md-nav__link {
+    padding-right: var(--xn-space-12);
 }
 
 .md-sidebar--primary .md-nav[data-md-level="2"] > .md-nav__list,
 .md-sidebar--primary .md-nav[data-md-level="3"] > .md-nav__list,
 .md-sidebar--primary .md-nav[data-md-level="4"] > .md-nav__list {
-    margin: 1px 0 0.15rem 0.84rem;
-    padding: 0 0 0 0.25rem;
+    margin-left: var(--xn-space-12);
+    padding-left: var(--xn-space-4);
     border-left: var(--xn-rule) solid var(--xn-rule-subtle);
 }
 
 /* The states, from lightest to strongest. */
-.md-sidebar--primary .md-nav__link:is(:hover, :focus-visible),
-.md-sidebar--primary .md-nav__toggle:checked ~ .md-nav__link {
-    background-color: var(--xn-entry-tint) !important;
+.md-sidebar--primary .md-nav__link:is(:hover, :focus-visible) {
+    background-color: var(--xn-tint-hover) !important;
     color: var(--xn-ink);
-}
-
-.md-sidebar--primary .md-nav__link:is(:hover, :focus-visible) > :is(svg, .twemoji) {
-    color: var(--xn-ink);
-}
-
-.md-sidebar--primary .md-nav__link:active {
-    background-color: var(--xn-entry-pressed) !important;
 }
 
 .md-sidebar--primary .md-nav__item .md-nav__link--active {
-    background-color: var(--xn-ink) !important;
-    color: var(--xn-sheet) !important;
-    font-weight: 400;
+    background-color: var(--xn-tint-current) !important;
+    color: var(--xn-ink) !important;
 }
 
-.md-sidebar--primary .md-nav__link--active > :is(svg, .twemoji) {
-    color: inherit;
-}
-
-.md-sidebar--primary .md-nav__link--active .md-ellipsis {
-    --xn-underline-color: currentColor;
+.md-sidebar--primary .md-nav__link:active {
+    background-color: var(--xn-tint-pressed) !important;
 }
 
 /* The entries of both margins (chapters, groups and pages in the index, sections in the
-   contents) are set in Geist Pixel; the contents' title stays in IBM Plex Sans. */
+   contents) are set in the mono, and so are their titles. */
 .md-sidebar .md-nav__link {
-    font-family: var(--xn-font-pixel);
-    font-variation-settings: "ELSH" var(--xn-pixel-shape);
+    font-family: var(--xn-font-mono);
 }
 
 .md-nav__title {
     background: none;
     box-shadow: none;
     color: var(--xn-ink-2);
-    font-family: var(--xn-font-index);
+    font-family: var(--xn-font-mono);
     font-size: 0.5rem;
     font-weight: 500;
     letter-spacing: 0.12em;
@@ -562,7 +707,7 @@ label.md-nav__link {
     flex: none;
     width: 1.3rem;
     color: var(--xn-ink-3);
-    font-family: var(--xn-font-mono);
+    font-family: var(--xn-font-pixel);
     font-size: 0.5rem;
 }
 
@@ -588,12 +733,6 @@ label.md-nav__link {
     padding-right: 1rem;
 }
 
-/* The theme takes the index's right padding away (`[dir=ltr] .md-sidebar__inner`), so long
-   titles ran into the margin's rule; they wrap before it instead. The drawer below resets it. */
-.md-sidebar--primary .md-sidebar__inner {
-    padding-right: 1rem;
-}
-
 .md-sidebar--secondary .md-nav .md-nav__list {
     margin-left: 0;
 }
@@ -616,82 +755,138 @@ label.md-nav__link {
     font-size: 0.56rem;
 }
 
-/* ── Colophon: the previous and next pages, a running foot set on the table ────────── */
+/* ── The previous and next pages: two cards under the article ───────────────────────── */
+/* They take the article's column: its left edge, and the width of its tables and code. The
+   line of small print below starts on the same edge. */
 .md-footer {
-    padding-top: 1.6rem;
+    padding-top: var(--xn-space-32);
     border-top: 0;
     background: transparent;
     color: var(--xn-ink);
 }
 
-.md-footer__inner {
-    display: flex;
-    padding: 0;
-    border-top: var(--xn-rule) solid var(--xn-ink);
-    border-bottom: var(--xn-rule) solid var(--xn-rule-strong);
+.md-footer__inner,
+.md-footer-meta__inner {
+    max-width: var(--xn-exhibit);
+    margin: 0 var(--xn-gutter);
+    padding-right: 0;
+    padding-left: 0;
+}
+
+@media (min-width: 76.25em) {
+    .md-footer__inner,
+    .md-footer-meta__inner {
+        margin-left: calc(var(--xn-index-width) + 1.2rem + var(--xn-gutter));
+    }
+}
+
+/* On the homepage, whose column is centered, the cards are too. */
+body:has(.xn-home) :is(.md-footer__inner, .md-footer-meta__inner) {
+    max-width: 60rem;
+    margin-right: auto;
+    margin-left: auto;
+    padding-right: var(--xn-space-24);
+    padding-left: var(--xn-space-24);
+}
+
+/* The theme lays the two out as a row of their own widths; they take half the column each. */
+.md-footer__inner:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--xn-space-12);
+    padding-top: 0;
+    padding-bottom: 0;
+    border: 0;
     background: transparent;
     box-shadow: none;
 }
 
-.md-footer__link--prev .md-footer__direction::before {
-    content: "\2190\00a0\00a0";
-}
-
-.md-footer__link--next .md-footer__direction::after {
-    content: "\00a0\00a0\2192";
-}
-
 .md-footer__link {
-    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
     max-width: none;
     margin: 0;
-    padding: 0.9rem 1rem 1rem;
+    padding: var(--xn-space-12) var(--xn-space-16);
+    border: var(--xn-rule) solid var(--xn-rule-subtle);
+    background: var(--xn-sheet);
+    color: var(--xn-ink);
     opacity: 1;
-    transition: color var(--xn-speed) var(--xn-ease);
+    transition:
+        background-color var(--xn-speed) var(--xn-ease),
+        border-color var(--xn-speed) var(--xn-ease);
 }
 
-.md-footer__link--next {
-    justify-content: flex-end;
-    border-left: var(--xn-rule) solid var(--xn-rule-subtle);
+.md-footer__link:is(:hover, :focus-visible) {
+    border-color: var(--xn-rule-strong);
+    background: color-mix(in srgb, var(--xn-ink) 3%, var(--xn-sheet));
+    color: var(--xn-ink);
+    opacity: 1;
+}
+
+.md-footer__link--prev {
+    align-items: flex-start;
+    text-align: left;
+}
+
+/* The theme pushes the next page to the right with an auto margin; here it fills its column. */
+.md-footer__inner .md-footer__link--next {
+    grid-column: 2;
+    align-items: flex-end;
+    margin-left: 0;
     text-align: right;
-}
-
-.md-footer__link--prev:only-child {
-    flex: 0 1 50%;
-    border-right: var(--xn-rule) solid var(--xn-rule-subtle);
-}
-
-.md-footer__link--next:only-child {
-    margin-left: auto;
-    flex: 0 1 50%;
-}
-
-.md-footer__link:hover {
-    opacity: 1;
-    color: var(--xn-accent-ink);
 }
 
 .md-footer__button {
     display: none;
 }
 
+.md-footer__title {
+    display: flex;
+    flex-direction: column;
+    gap: var(--xn-space-2);
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    font-size: inherit;
+    white-space: normal;
+}
+
+/* The theme hides the previous page's title on a phone; it shows here at every width. */
+.md-footer__inner .md-footer__link--prev .md-footer__title {
+    display: flex;
+    align-items: flex-start;
+}
+
+.md-footer__link--next .md-footer__title {
+    align-items: flex-end;
+}
+
 .md-footer__direction {
+    position: static;
+    margin: 0;
+    padding: 0;
     color: var(--xn-ink-3);
-    font-family: var(--xn-font-mono);
-    font-size: var(--xn-size-label);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+    font-family: var(--xn-font-pixel);
+    font-size: 0.6rem;
+    letter-spacing: 0;
+    text-transform: none;
     opacity: 1;
 }
 
-.md-footer__title {
-    max-width: 100%;
+.md-footer__link--prev .md-footer__direction::before {
+    content: "\2190\00a0";
+}
+
+.md-footer__link--next .md-footer__direction::after {
+    content: "\00a0\2192";
 }
 
 .md-footer__title .md-ellipsis {
-    font-family: var(--xn-font-display);
-    font-size: 1.2rem;
-    letter-spacing: -0.02em;
+    font-family: var(--xn-font-text);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0;
 }
 
 .md-footer-meta {
@@ -699,13 +894,14 @@ label.md-nav__link {
 }
 
 .md-footer-meta__inner {
-    padding: 0.6rem 1rem 1.4rem;
+    padding-top: var(--xn-space-16);
+    padding-bottom: var(--xn-space-24);
 }
 
 .md-copyright,
 .md-copyright__highlight {
     color: var(--xn-ink-3);
-    font-family: var(--xn-font-mono);
+    font-family: var(--xn-font-pixel);
     font-size: var(--xn-size-label);
     letter-spacing: 0.08em;
 }
@@ -724,7 +920,7 @@ label.md-nav__link {
     background: var(--xn-sheet);
     box-shadow: none;
     color: var(--xn-ink);
-    font-family: var(--xn-font-mono);
+    font-family: var(--xn-font-pixel);
     font-size: var(--xn-size-label);
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -751,6 +947,11 @@ label.md-nav__link {
 @media (max-width: 76.1875em) {
     .xn-header__drawer {
         display: inline-flex !important;
+    }
+
+    /* The index's button and the logo sit close together, as they do on a phone. */
+    .xn-header .md-header__inner {
+        gap: 0.8rem;
     }
 
     .xn-header__links {
@@ -785,15 +986,15 @@ label.md-nav__link {
     .md-nav--primary > .md-nav__title {
         display: flex;
         align-items: center;
-        height: 3.2rem;
+        height: var(--xn-header-height);
         padding: 0 1rem;
         border-bottom: var(--xn-rule) solid var(--xn-rule-subtle);
         background: var(--xn-sheet);
         color: var(--xn-ink);
-        font-family: var(--xn-font-display);
+        font-family: var(--xn-font-pixel);
         font-size: 1.1rem;
-        font-weight: 600;
-        letter-spacing: -0.03em;
+        font-weight: 400;
+        letter-spacing: 0;
         text-transform: none;
     }
 
@@ -801,36 +1002,19 @@ label.md-nav__link {
         display: none;
     }
 
-    /* A nested level's title is the way back. */
-    .md-nav--primary .md-nav[data-md-level] > .md-nav__title {
-        height: auto;
-        padding: 0.9rem 1rem 0.6rem;
-        border-bottom: var(--xn-rule) solid var(--xn-rule-subtle);
-        background: var(--xn-sheet);
+    /* The rows span the drawer and their titles start in line with its wordmark, set a step
+       larger for touch. Only the outer list is padded, so a closed chapter still folds to no
+       height. */
+    .md-sidebar--primary .md-nav--primary > .md-nav__title {
+        padding: 0 var(--xn-space-12);
     }
 
-    .md-nav--primary .md-nav__list {
-        padding: 0.4rem 1rem 1rem;
+    .md-sidebar--primary .md-nav--primary > .md-nav__list {
+        padding: var(--xn-space-12) 0 var(--xn-space-24);
     }
 
-    .md-nav--primary .md-nav__item {
-        border: 0;
-    }
-
-    .md-nav--primary .md-nav__link {
-        margin: 0;
-        padding-top: 0.42rem;
-        padding-bottom: 0.42rem;
-        font-size: 0.66rem;
-    }
-
-    .md-sidebar--primary .md-nav--primary > .md-nav__list > .md-nav__item {
-        margin-top: 0.6rem;
-    }
-
-    .md-sidebar--primary .md-nav--primary > .md-nav__list > .md-nav__item > .md-nav__link {
-        padding: 0.5rem 0.6rem;
-        font-size: 0.72rem;
+    .md-sidebar--primary .md-nav__link {
+        font-size: 13.5px;
     }
 }
 
@@ -844,26 +1028,13 @@ label.md-nav__link {
         display: none;
     }
 
-
-    /* Both halves of the running foot keep their titles, set smaller. */
-    .md-footer__link--prev {
-        flex-shrink: 1;
-        min-width: 0;
+    /* On a phone the two cards stack, the next page first. */
+    .md-footer__inner:not([hidden]) {
+        grid-template-columns: minmax(0, 1fr);
     }
 
-    .md-footer__link {
-        padding: 0.8rem 0.5rem 0.9rem;
-    }
-
-    .md-footer__link--prev .md-footer__title {
-        display: block;
-    }
-
-    .md-footer__title {
-        padding: 0 0.5rem;
-    }
-
-    .md-footer__title .md-ellipsis {
-        font-size: 0.9rem;
+    .md-footer__inner .md-footer__link--next {
+        grid-column: 1;
+        grid-row: 1;
     }
 }

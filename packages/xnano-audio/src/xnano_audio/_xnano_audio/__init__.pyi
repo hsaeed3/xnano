@@ -1268,7 +1268,7 @@ class TerminalAudioPlayer:
         volume: float = 1.0,
         pan: float = 0.0,
         at_beat: int | None = None,
-    ) -> None:
+    ) -> int | None:
         """
         Play an already rendered sound, optionally on a clock beat.
 
@@ -1283,9 +1283,29 @@ class TerminalAudioPlayer:
             at_beat: As in
                 [`play_note`][xnano_audio.TerminalAudioPlayer.play_note].
 
+        Returns:
+            With ``at_beat``, the identifier that
+            [`cancel_sound`][xnano_audio.TerminalAudioPlayer.cancel_sound] takes.
+            Otherwise ``None``.
+
         Raises:
             TerminalAudioError: If the mixer cannot accept the sound.
             ValueError: If ``pan`` is outside -1.0 to 1.0.
+        """
+    # Rust binding
+    def cancel_sound(self, identifier: int) -> None:
+        """
+        Cancel a sound that waits for its beat.
+
+        A sound that started plays to its end. An identifier that is not waiting does
+        nothing.
+
+        Args:
+            identifier: What [`play_sound`][xnano_audio.TerminalAudioPlayer.play_sound]
+                returned for the sound.
+
+        Raises:
+            TerminalAudioError: If the player is closed.
         """
     # Rust binding
     def start_clock(self) -> None:

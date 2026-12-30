@@ -11,21 +11,37 @@ copyright = """
 Copyright &copy; 2026 Hammad Saeed
 """
 
+# Section titles may start with `open:` or `closed:` to set whether the section is open when
+# the page loads (a section holding the page being read is always open). An entry that is only
+# "break" or "break:Some Title" is no page: it leaves a space in the index, with the title
+# above it when one is given. It works in the index itself and inside any section.
 nav = [
-    {"Introduction" = "index.md"},
-    {"Learn" = [
-        {"Overview" = "learn/index.md"},
-        {"Installation" = "learn/installation.md"},
-        {"Your First Program" = "learn/first-program.md"},
-        {"Writing Content" = "learn/content.md"},
-        {"Styling" = "learn/styling.md"},
-        {"Hooks & Input" = "learn/input.md"},
-        {"Time & Effects" = "learn/time.md"},
-        {"Widgets" = "learn/widgets.md"},
-        {"Images & Pixel Art" = "learn/images.md"},
-        {"Sound" = "learn/sound.md"},
-        {"Reading Files" = "learn/reading-files.md"},
-        {"Testing" = "learn/testing.md"},
+    # the homepage stays first in the nav for the previous and next links; the index on the
+    # left of the page does not show it, since the header's wordmark leads there
+    "index.md",
+    # the documentation pages sit at the top of the index, with no section of their own
+    {"Overview" = "documentation/overview.md"},
+    {"Installation" = "documentation/install.md"},
+    {"Your First Program" = "documentation/first-program.md"},
+    {"Core Concepts" = [
+        {"Writing Content" = "documentation/core-concepts/writing.md"},
+        {"Components" = "documentation/core-concepts/components.md"},
+        {"Hooks" = "documentation/core-concepts/input.md"},
+        {"Context" = "documentation/core-concepts/context.md"},
+        {"Layout and Layers" = "documentation/core-concepts/layout.md"},
+        {"Styling" = "documentation/core-concepts/styling.md"},
+        {"Changing Content" = "documentation/core-concepts/placements.md"},
+        {"Time and Effects" = "documentation/core-concepts/time.md"},
+    ]},
+    {"Going Further" = [
+        {"Widgets" = "documentation/going-further/widgets.md"},
+        {"Dependencies and Async Hooks" = "documentation/going-further/dependencies.md"},
+        {"Pixel Art" = "documentation/going-further/pixel-art.md"},
+        {"Images" = "documentation/going-further/images.md"},
+        {"Sound" = "documentation/going-further/sound.md"},
+        {"Reading Files" = "documentation/going-further/files.md"},
+        {"Testing" = "documentation/going-further/testing.md"},
+        {"AI Features" = "documentation/going-further/ai.md"},
     ]},
     {"API Reference" = [
         {"API Reference" = "api-reference/index.md"},
@@ -79,11 +95,6 @@ nav = [
         ]},
         # API_REFERENCE_END
     ]},
-    {"Legacy v1" = [
-        {"Overview" = "v1/index.md"},
-        {"Getting Started" = "v1/getting-started.md"},
-        {"Concepts" = "v1/core-concepts/overview.md"},
-    ]},
 ]
 
 extra_css = [
@@ -96,11 +107,10 @@ extra_css = [
 
 extra_javascript = [
     "js/construction.js",
+    "js/mascot.js",
     "js/context7.js",
     "js/code-notes.js",
-    "js/heading-box.js",
     "js/terminal-output.js",
-    "js/showcase.js",
 ]
 
 [project.theme]
@@ -158,7 +168,7 @@ theme = "md-button"
 
 [[project.home.buttons]]
 name = "Getting Started"
-url = "learn/index"
+url = "documentation/overview"
 theme = "md-button"
 
 [[project.extra.social]]
@@ -217,7 +227,9 @@ linenums = true
 linenums_style = "pymdownx-inline"
 line_spans = "__span"
 pygments_lang_class = true
-auto_title = false
+# every block gets a header: its title="..." when the author gives one, else its language
+auto_title = true
+auto_title_map = { "Bash" = "Terminal", "Bash Session" = "Terminal", "Text Only" = "Text", "Python Console Session" = "Python" }
 
 [project.markdown_extensions.pymdownx.emoji]
 emoji_index = "material.extensions.emoji.twemoji"

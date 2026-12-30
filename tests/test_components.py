@@ -7,7 +7,9 @@ again, hooks on components and dependencies.
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
+import time
 import warnings
 
 import pytest
@@ -102,6 +104,29 @@ class TestDecorators:
             @xnano.writable
             def nothing(*, context: Context) -> str:  # type: ignore[misc]
                 return ''
+
+    def test_a_component_hook_may_be_async(self):
+        @xnano.writable
+        def label() -> str:
+            return 'x'
+
+        seen: list[tuple[str | None, object]] = []
+
+        @label.hook(on='key')
+        async def pressed(context: Context, component_context: ComponentContext) -> None:
+            await asyncio.sleep(0)
+            seen.append((context.keyboard.key, component_context.component))
+
+        with xnano.new(realtime=True, width=8, height=1) as canvas:
+            canvas.screen.write(label)
+            canvas.push(Event.key_press('k'))
+            canvas.deliver_events()
+            for _ in range(100):
+                canvas.screen.output.render()
+                if seen:
+                    break
+                time.sleep(0.01)
+        assert [key for key, _ in seen] == ['k']
 
     def test_a_component_hook_may_take_fewer_arguments(self, canvas):
         @xnano.writable

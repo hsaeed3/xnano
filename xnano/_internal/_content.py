@@ -9,13 +9,13 @@ from __future__ import annotations
 import inspect
 import os
 import weakref
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, cast
 
 import xnano_core as _core
 from xnano._internal._optional import is_image
 from xnano._schema._content import Content
-from xnano.art._images import Image, ImageAnimation, image_buffer
+from xnano.art._images import Image, ImageAnimation, image_buffer, image_size
 from xnano.errors import TerminalError
 
 if TYPE_CHECKING:
@@ -45,6 +45,7 @@ def content_buffer(
     limit: _core.Size | None = None,
     elapsed_seconds: float = 0.0,
     context: Context[object, object] | None = None,
+    size_image: Callable[[Image], tuple[int | None, int | None]] | None = None,
 ) -> tuple[_core.Buffer, ImageAnimation | None]:
     """
     Return the buffer that shows any content, and the animation that moves it, if any.
@@ -57,6 +58,8 @@ def content_buffer(
         limit: The largest area an image may take when neither size is given.
         elapsed_seconds: The clock time at which an animated image starts.
         context: What ``__xnano_write__`` methods are called with.
+        size_image: Returns the width and height in cells of an image from its own settings,
+            used when ``columns`` and ``rows`` are ``None``.
 
     Raises:
         TypeError: The content is not something that can be shown.
@@ -70,6 +73,7 @@ def content_buffer(
             limit=limit,
             elapsed_seconds=elapsed_seconds,
             context=context,
+            size_image=size_image,
             _chain=(),
         )
     except _NotWritable as error:
@@ -123,6 +127,7 @@ def _content_buffer(
     limit: _core.Size | None,
     elapsed_seconds: float,
     context: Context[object, object] | None,
+    size_image: Callable[[Image], tuple[int | None, int | None]] | None,
     _chain: tuple[type, ...],
 ) -> tuple[_core.Buffer, ImageAnimation | None]:
     """Do the work of [`content_buffer`][xnano._internal._content.content_buffer], tracking the chain."""
@@ -142,6 +147,11 @@ def _content_buffer(
             f'xnano.load_image(path) and write the result.'
         )
     if isinstance(content, Image):
+        if columns is None and rows is None and size_image is not None:
+            columns, rows = size_image(content)
+            if limit is not None and (columns == 0 or rows == 0):
+                width, height = image_size(content, columns, rows, limit)
+                return _core.Buffer(width=width, height=height), None
         return image_buffer(
             content.decoded,
             columns=columns,
@@ -183,6 +193,7 @@ def _content_buffer(
                 limit=limit,
                 elapsed_seconds=elapsed_seconds,
                 context=context,
+                size_image=size_image,
                 _chain=(*_chain, kind),
             )
         except _NotWritable as error:
@@ -201,6 +212,7 @@ def _content_buffer(
             limit=limit,
             elapsed_seconds=elapsed_seconds,
             context=context,
+            size_image=size_image,
             chain=_chain,
         ), None
     if hasattr(content, '__xnano_render__'):
@@ -231,6 +243,7 @@ def _stack(
     limit: _core.Size | None,
     elapsed_seconds: float,
     context: Context[object, object] | None,
+    size_image: Callable[[Image], tuple[int | None, int | None]] | None,
     chain: tuple[type, ...],
 ) -> _core.Buffer:
     """Draw the items one below the other, as wide as the widest."""
@@ -242,6 +255,7 @@ def _stack(
             limit=limit,
             elapsed_seconds=elapsed_seconds,
             context=context,
+            size_image=size_image,
             _chain=chain,
         )
         for item in items

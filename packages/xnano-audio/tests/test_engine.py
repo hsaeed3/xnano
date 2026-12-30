@@ -180,6 +180,16 @@ class TestEngine:
         with pytest.raises(OverflowError):
             engine.play_note('piano', volume=0.0, at_beat=beat)
 
+    def test_only_a_sound_with_a_beat_has_an_identifier_to_cancel(self, engine):
+        silent = TerminalSound.from_samples([0.0] * 441)
+        assert engine.play_sound(silent, volume=0.0) is None
+        first = engine.play_sound(silent, volume=0.0, at_beat=8)
+        second = engine.play_sound(silent, volume=0.0, at_beat=8)
+        assert first is not None and second is not None and first != second
+        engine.cancel_sound(first)
+        engine.cancel_sound(first)  # cancelling twice does nothing
+        engine.cancel_sound(2**63)  # as does an identifier that was never given
+
     def test_huge_future_beats_are_accepted_and_never_fire(self, engine):
         engine.play_note('piano', volume=0.0, at_beat=2**63)
 

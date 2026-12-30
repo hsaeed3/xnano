@@ -11,8 +11,7 @@ An _extremely nano_ terminal experience for Python, built on [`ratatui`](https:/
 [![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/hsaeed3/xnano?utm_source=badge)
 [![Built With Ratatui](https://ratatui.rs/built-with-ratatui/badge.svg)](https://ratatui.rs/)
 
-[Documentation](https://xnano.hammad.app) ·
-[Learn](https://xnano.hammad.app/learn/) ·
+[Documentation](https://xnano.hammad.app/documentation/overview/) ·
 [API Reference](https://xnano.hammad.app/api-reference/) ·
 [Examples](./examples) ·
 [Contribution Guide](./CONTRIBUTING.md)
@@ -24,7 +23,9 @@ An _extremely nano_ terminal experience for Python, built on [`ratatui`](https:/
     src="https://github.com/hsaeed3/xnano-examples/blob/main/assets/xnano-showcase-light.gif?raw=true">
 </picture>
 
-<sup><sub>You can view the code for these examples on the [`xnano-examples`](https://github.com/hsaeed3/xnano-examples) repository.</sub></sup>
+<sup><sub>You can view the code for these examples on the
+[`xnano-examples`](https://github.com/hsaeed3/xnano-examples)
+repository.</sub></sup>
 
 </div>
 
@@ -101,15 +102,15 @@ The key features are:
 - **Compatible**: Works with
   [`rich` and `textual`](#rich-and-textual-users), in both directions.
 
-[learn-content]: https://xnano.hammad.app/learn/content/
-[learn-widgets]: https://xnano.hammad.app/learn/widgets/
-[learn-images]: https://xnano.hammad.app/learn/images/
-[learn-styling]: https://xnano.hammad.app/learn/styling/
-[learn-input]: https://xnano.hammad.app/learn/input/
-[learn-time]: https://xnano.hammad.app/learn/time/
-[learn-sound]: https://xnano.hammad.app/learn/sound/
-[learn-testing]: https://xnano.hammad.app/learn/testing/
-[learn-run]: https://xnano.hammad.app/learn/input/#end-a-run-and-keep-the-terminal
+[learn-content]: https://xnano.hammad.app/documentation/core-concepts/writing/
+[learn-widgets]: https://xnano.hammad.app/documentation/going-further/widgets/
+[learn-images]: https://xnano.hammad.app/documentation/going-further/images/
+[learn-styling]: https://xnano.hammad.app/documentation/core-concepts/styling/
+[learn-input]: https://xnano.hammad.app/documentation/core-concepts/input/
+[learn-time]: https://xnano.hammad.app/documentation/core-concepts/time/
+[learn-sound]: https://xnano.hammad.app/documentation/going-further/sound/
+[learn-testing]: https://xnano.hammad.app/documentation/going-further/testing/
+[learn-run]: https://xnano.hammad.app/documentation/core-concepts/input/#set-the-keys-that-stop-a-program
 [api-layout]: https://xnano.hammad.app/api-reference/xnano/layout/
 [api-terminal]: https://xnano.hammad.app/api-reference/xnano/terminal/
 [api-canvas]: https://xnano.hammad.app/api-reference/xnano/canvas/
@@ -227,6 +228,9 @@ with xnano.open(mouse=True) as terminal:
 </picture>
 <!-- /@code-block-asset -->
 
+`terminal.write()` and `xnano.write()` do the same work. `xnano.write()` writes on
+the canvas that is open.
+
 ### Move from one screen to the next
 
 [`terminal.run()`][learn-run] can return while the terminal stays open, so a
@@ -252,7 +256,7 @@ with xnano.open(height=3) as terminal:
 ## Features
 
 Every example below is a complete program: copy it into a file and run it. Press
-`q` to leave the live ones. The [Learn guides](https://xnano.hammad.app/learn/)
+`q` to leave the live ones. The [documentation](https://xnano.hammad.app/documentation/overview/)
 cover each feature step by step.
 
 ### Layout
@@ -261,7 +265,7 @@ Positions and sizes take a number of cells, a percentage, or a word such as
 `'center'` or `'bottom'`. Percentages and words are kept, so content stays where
 you put it when the window changes. A canvas from `xnano.new()` draws into memory,
 so it can be printed without a live terminal.
-[Learn more](https://xnano.hammad.app/learn/content/).
+[Learn more](https://xnano.hammad.app/documentation/core-concepts/writing/).
 
 <!-- @code-block name="composing-content" type="image" height=8 -->
 ```python
@@ -270,10 +274,10 @@ import xnano
 # `layout='row'` gives everything written on the canvas an equal share of its width,
 # and `x` and `y` place each piece inside its own share
 with xnano.new(width='100%', height=7, layout='row') as canvas:
-    canvas.write(
+    xnano.write(
         'left panel', x='left', y='bottom', border='plain', foreground=(255, 0, 0)
     )
-    canvas.write(
+    xnano.write(
         'center panel',
         x='center',
         y='center',
@@ -281,7 +285,7 @@ with xnano.new(width='100%', height=7, layout='row') as canvas:
         foreground='black',
         background='#f0f0f0',
     )
-    canvas.write('right panel', x='right', y='top', border='thick', foreground='blue')
+    xnano.write('right panel', x='right', y='top', border='thick', foreground='blue')
 
     # render one frame of the screen as colored text, and print it
     print(canvas.render(format='ansi'))
@@ -297,7 +301,7 @@ with xnano.new(width='100%', height=7, layout='row') as canvas:
 ### Live content
 
 `write()` returns a placement whose text and colors you can read and change at
-any time. [Learn more](https://xnano.hammad.app/learn/styling/).
+any time. [Learn more](https://xnano.hammad.app/documentation/core-concepts/styling/).
 
 <!-- @code-block name="screen" type="image" height=8 -->
 ```python
@@ -351,7 +355,7 @@ with xnano.new(width='100%', height=7) as canvas:
 Every placement has `fx`, with one method for each effect of
 [`tachyonfx`](https://github.com/ratatui/tachyonfx). Effects run on the clock of
 the terminal, so they pause when it pauses.
-[Learn more](https://xnano.hammad.app/learn/time/).
+[Learn more](https://xnano.hammad.app/documentation/core-concepts/time/).
 
 <!-- @code-block name="animations" type="gif" height=6
 wait 2.6
@@ -403,7 +407,7 @@ with xnano.open(height=6) as terminal:
 All of `ratatui`'s widgets are in `xnano.widgets`: `BarChart`, `Block`,
 `Calendar`, `Chart`, `Figure`, `Gauge`, `ItemList`, `LineGauge`, `Paragraph`,
 `Scrollbar`, `Sparkline`, `Table` and `Tabs`. Each one is written like text.
-[See every widget](https://xnano.hammad.app/learn/widgets/).
+[See every widget](https://xnano.hammad.app/documentation/going-further/widgets/).
 
 <!-- @code-block name="widget-table" type="image" height=7 -->
 ```python
@@ -436,7 +440,8 @@ with xnano.new(width=40, height=6) as canvas:
 
 Pixel art is written as text in your code with `xnano.pixel_art()`. Pictures are
 loaded from files with `xnano.load_image()`.
-[Learn more](https://xnano.hammad.app/learn/images/).
+[Pixel art](https://xnano.hammad.app/documentation/going-further/pixel-art/) ·
+[Images](https://xnano.hammad.app/documentation/going-further/images/).
 
 <!-- @code-block name="pixel-art" type="image" height=6 -->
 ```python
@@ -473,7 +478,7 @@ print(xnano.region(heart).render(format='ansi'))
 
 Notes and melodies are plain values. A live terminal plays them through its
 speaker, and outside one, `xnano.play()` plays them through your computer's
-sound output. [Learn more](https://xnano.hammad.app/learn/sound/).
+sound output. [Learn more](https://xnano.hammad.app/documentation/going-further/sound/).
 
 <!-- @code-block name="speaker" type="gif" height=3
 wait 2.2
@@ -528,11 +533,11 @@ with xnano.open(height=2) as terminal:
 ### More
 
 - **Keyboard and mouse**: held keys, bindings such as `'ctrl+s'`, drags,
-  scrolls and pasted text. [Hooks & Input](https://xnano.hammad.app/learn/input/).
+  scrolls and pasted text. [Hooks & Input](https://xnano.hammad.app/documentation/core-concepts/input/).
 - **The clock**: positions that follow the time, timers, a tempo in `bpm` and
-  pausing. [Time & Effects](https://xnano.hammad.app/learn/time/).
+  pausing. [Time & Effects](https://xnano.hammad.app/documentation/core-concepts/time/).
 - **The microphone**: the level of the sound coming in.
-  [Sound](https://xnano.hammad.app/learn/sound/).
+  [Sound](https://xnano.hammad.app/documentation/going-further/sound/).
 - **Models**: streaming text and decisions from a language model, in
   [`xnano.ai`](https://xnano.hammad.app/api-reference/xnano/ai/).
 
@@ -629,11 +634,38 @@ The same canvas prints with `rich.print(dashboard())`. Make a canvas for
 after it is made. To write text that has ANSI color codes, such as the output
 of a command, use `StyledText.from_ansi()`.
 
+## Acknowledgements
+
+This project would not be possible without the work of the people behind these
+projects.
+
+- [Ratatui](https://github.com/ratatui/ratatui) draws the layouts and widgets of
+  `xnano`. Thank you to [Orhun Parmaksız](https://github.com/orhun), the Ratatui
+  maintainers and contributors, and [Florian Dehau](https://github.com/fdehau),
+  who created [tui-rs](https://github.com/fdehau/tui-rs), where it started.
+- [Crossterm](https://github.com/crossterm-rs/crossterm)
+- [TachyonFX](https://github.com/ratatui/tachyonfx) by
+  [junkdog](https://github.com/junkdog)
+- [ratatui-image](https://github.com/ratatui/ratatui-image)
+- [termprofile](https://github.com/aschey/termprofile)
+- [vte](https://github.com/alacritty/vte)
+- [embedded-graphics](https://github.com/embedded-graphics/embedded-graphics)
+- [Kira](https://github.com/tesselode/kira),
+  [CPAL](https://github.com/RustAudio/cpal) and
+  [Symphonia](https://github.com/pdeljanov/Symphonia)
+- [PyO3](https://github.com/PyO3/pyo3) and
+  [maturin](https://github.com/PyO3/maturin)
+- [Rich](https://github.com/Textualize/rich),
+  [Textual](https://github.com/Textualize/textual),
+  [Prompt Toolkit](https://github.com/prompt-toolkit/python-prompt-toolkit) and
+  [Urwid](https://github.com/urwid/urwid)
+
 ## Learn More
 
-- [Documentation](https://xnano.hammad.app): the documentation site.
-- [Examples](https://github.com/hsaeed3/xnano-examples): complete applications and games built with `xnano` that you can run.
-- [Learn](https://xnano.hammad.app/learn/): a step-by-step introduction.
+- [Examples](https://github.com/hsaeed3/xnano-examples): complete applications
+  and games built with `xnano` that you can run.
+- [Documentation](https://xnano.hammad.app/documentation/overview/): a
+  step-by-step introduction.
 - [API Reference](https://xnano.hammad.app/api-reference/): every public module,
   class and function.
 - [Contribution Guide](./CONTRIBUTING.md): how to set up the development

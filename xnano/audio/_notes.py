@@ -415,8 +415,8 @@ def play(playable: PlaySource, /, **options: Unpack[PlayOptions]) -> PlayHandle:
     as ``'440hz'`` or melody text: notes separated by spaces, ``:2`` holds a note for two
     beats, ``rest`` is a silence, ``+`` joins a chord and ``|`` marks a bar, as in
     ``'C4 E4 G4:2 rest C5+E5+G5'``. A sequence plays one after another. An option replaces
-    the same value on a [`Note`][xnano.Note], so ``play(Note('C4'), instrument='violin')``
-    plays the violin.
+    the same value on a [`Note`][xnano.Note], so ``play(Note('C4'), instrument='strings')``
+    plays the strings.
 
     Args:
         playable: What to play.

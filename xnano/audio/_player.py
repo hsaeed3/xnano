@@ -759,7 +759,7 @@ class AudioDevice:
         frequency such as ``'440hz'`` or melody text. Melody text has spaces, ``:2`` holds a
         note for two beats, ``rest`` is a silence, ``+`` joins a chord and ``|`` marks a bar:
         ``'C4 E4 G4:2 rest C5+E5+G5'``. An option you pass here replaces the same value on a
-        ``Note``, so ``play(Note('C4'), instrument='violin')`` plays the violin.
+        ``Note``, so ``play(Note('C4'), instrument='strings')`` plays the strings.
 
         On a canvas without a device the sound is recorded at the canvas's current time and
         nothing is synthesized until [`render_sound`][xnano.devices.Speaker.render]
@@ -847,8 +847,14 @@ class AudioDevice:
         )
 
         def start() -> None:
-            if not handle._is_removed:
-                self._play_on_loop(sound, volume, pan, at_beat)
+            if handle._is_removed:
+                return
+            identifier = self._play_on_loop(sound, volume, pan, at_beat)
+            if identifier is not None:
+                handle._cancel = lambda: self._cancel_sound(identifier)
+                # remove() on another thread may have run before _cancel was set.
+                if handle._is_removed:
+                    self._cancel_sound(identifier)
 
         if canvas._host.is_on_loop():
             start()
@@ -1014,13 +1020,28 @@ class AudioDevice:
 
     def _play_on_loop(
         self, sound: TerminalSound, volume: float, pan: float, at_beat: int | None
-    ) -> None:
+    ) -> int | None:
         player = self._open_player()
         if player is None:
-            return
+            return None
         if at_beat is not None and not player.is_clock_running:
             player.start_clock()
-        player.play_sound(sound, volume=volume, pan=pan, at_beat=at_beat)
+        return player.play_sound(sound, volume=volume, pan=pan, at_beat=at_beat)
+
+    def _cancel_sound(self, identifier: int) -> None:
+        """Cancel a sound that waits for its beat, from any thread."""
+
+        def cancel() -> None:
+            if self._player is not None:
+                self._player.cancel_sound(identifier)
+
+        if self._canvas._is_closed:
+            return  # closing the canvas closed its output, with every sound that waited
+        host = self._canvas._host
+        if host.is_on_loop():
+            cancel()
+        else:
+            host.post(cancel)
 
     # -- the musical clock --------------------------------------------------------------
 

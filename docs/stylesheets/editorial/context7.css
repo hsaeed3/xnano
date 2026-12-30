@@ -16,7 +16,7 @@
     width: 2.6rem !important;
     height: 2.6rem !important;
     border: 0 !important;
-    border-radius: 0 !important;
+    border-radius: var(--xn-radius) !important;
     background: var(--xn-accent) !important;
     box-shadow: none !important;
     color: var(--xn-on-accent) !important;
@@ -41,7 +41,7 @@
     width: min(440px, calc(100vw - 40px)) !important;
     height: min(620px, calc(100vh - 160px)) !important;
     border: var(--xn-rule) solid var(--xn-rule-strong) !important;
-    border-radius: 0 !important;
+    border-radius: var(--xn-radius) !important;
     background: var(--xn-sheet) !important;
     box-shadow: none !important;
     color: var(--xn-ink) !important;
@@ -55,7 +55,7 @@
 .c7-input-area,
 .c7-footer {
     border-color: var(--xn-rule-subtle) !important;
-    border-radius: 0 !important;
+    border-radius: var(--xn-radius) !important;
     background: transparent !important;
 }
 
@@ -92,7 +92,7 @@
 .c7-msg,
 .c7-tool-call,
 .c7-typing {
-    border-radius: 0 !important;
+    border-radius: var(--xn-radius) !important;
     box-shadow: none !important;
     font-family: var(--xn-font-text) !important;
     font-size: 0.66rem !important;
@@ -134,7 +134,7 @@
 .c7-msg.assistant code {
     padding: 0.05em 0.3em !important;
     border: var(--xn-rule) solid var(--xn-rule-subtle) !important;
-    border-radius: 0 !important;
+    border-radius: var(--xn-radius) !important;
     background: var(--xn-code-bg) !important;
     color: var(--xn-ink) !important;
     font-family: var(--xn-font-mono) !important;
@@ -144,7 +144,7 @@
 .c7-msg.assistant pre,
 .c7-tool-content pre {
     border: var(--xn-rule) solid var(--xn-rule-subtle) !important;
-    border-radius: 0 !important;
+    border-radius: var(--xn-radius) !important;
     background: var(--xn-code-bg) !important;
     color: var(--xn-ink) !important;
     font-family: var(--xn-font-mono) !important;
@@ -164,7 +164,7 @@
 
 .c7-input {
     border: var(--xn-rule) solid var(--xn-rule-subtle) !important;
-    border-radius: 0 !important;
+    border-radius: var(--xn-radius) !important;
     background: transparent !important;
     box-shadow: none !important;
     color: var(--xn-ink) !important;
@@ -185,7 +185,7 @@
 
 .c7-send {
     border: var(--xn-rule) solid var(--xn-accent) !important;
-    border-radius: 0 !important;
+    border-radius: var(--xn-radius) !important;
     background: var(--xn-accent) !important;
     box-shadow: none !important;
     color: var(--xn-on-accent) !important;
@@ -213,7 +213,7 @@
 }
 
 .c7-logo {
-    border-radius: 0 !important;
+    border-radius: var(--xn-radius) !important;
 }
 
 /* Tables in answers, set like the documentation's own. */

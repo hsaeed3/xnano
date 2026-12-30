@@ -325,6 +325,32 @@ def reads_pointer(bound: object) -> bool:
     return not _POINTER_NAMES.isdisjoint(_NAME.findall(repr(bound)))
 
 
+def round_half_away(value: float) -> int:
+    """Round to the nearest whole number, halves away from zero."""
+    return int(value + 0.5) if value >= 0 else -int(-value + 0.5)
+
+
+def hold_within(
+    value: float, low: float | None, high: float | None, axis: AxisName
+) -> float:
+    """
+    Hold a value inside a range whose bounds are known; ``None`` leaves a side open.
+
+    Raises:
+        ValueError: The range starts above where it ends.
+    """
+    if low is not None and high is not None and low > high:
+        raise ValueError(
+            f'The range for {axis} starts at {low:g} but ends at {high:g}. Its bounds '
+            f'are expressions, so check that the first never exceeds the second.'
+        )
+    if low is not None:
+        value = max(value, low)
+    if high is not None:
+        value = min(value, high)
+    return value
+
+
 def inspect_number(buffer: _core.Buffer, expression: NumericExpression) -> float:
     """
     Evaluate a numeric expression against a buffer.

@@ -555,3 +555,21 @@ class TestLooks:
             ValueError, match="encoding must be 'half_blocks' or 'braille'"
         ):
             xnano.pixel_art(['y'], {'y': 'red'}, encoding='quadrants')  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ('settings', 'size'),
+    [
+        ({'margin': {'right': 2}}, (6, 3)),
+        ({'margin': {'bottom': 2}}, (4, 5)),
+        ({'padding': {'right': 2}}, (6, 3)),
+    ],
+)
+def test_a_margin_on_one_side_keeps_the_size_of_the_art(settings, size):
+    art = xnano.pixel_art(['RRRR'] * 6, {'R': 'red'})
+    with xnano.new(width=20, height=8) as canvas:
+        placement = canvas.screen.write(art, **settings)
+        assert (placement.width, placement.height) == size
+        # Art of one color is drawn as spaces on that color.
+        rows = canvas.render(format='ansi').splitlines()
+        assert sum('48;2;205;0;0m    ' in row for row in rows) == 3

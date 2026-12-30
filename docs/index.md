@@ -1,6 +1,8 @@
 ---
 title: "xnano"
 icon: "fontawesome/solid/x"
+hide:
+  - footer
 ---
 
 # xnano
@@ -41,24 +43,24 @@ with xnano.new(width=44, height=7) as canvas:
      light and dark name the files shown in each color scheme. -->
 <!-- markdownlint-disable MD013 -->
 <features>
-<feature title="Composable" figure="right" light="assets/home/widgets-light.gif" dark="assets/home/widgets-dark.gif" alt="A git client with a commit graph, branch tree and menus, drawn with xnano widgets">
-    xnano is built on [`ratatui`'s](https://ratatui.rs/) layout and widget system, and provides an expressive API for composing the content displayed to the terminal.
+<feature title="Git Client" figure="right" light="assets/home/examples/git-client-light.gif" dark="assets/home/examples/git-client-dark.gif" alt="A git client in the terminal. It shows the changed files and the diff of the chosen file, then the commit graph, then the branches.">
+    A [git client](https://github.com/hsaeed3/xnano-examples/tree/main/xnano-git-client) that shows changed files, diffs, the commit graph and branches. It stages files, writes commits and pushes them. [Hooks](documentation/core-concepts/input.md) receive the keys, the mouse and pasted text. The program draws its panels into a [`Buffer`](api-reference/xnano/buffers.md), a grid of styled cells, and writes the buffer to the screen.
 </feature>
 
-<feature title="Reactive" figure="left" light="assets/home/input-light.gif" dark="assets/home/input-dark.gif" alt="A small farming game running in the terminal with xnano">
-    Create reactive components that respond to user input, time, and other factors at the speed you can think of them.
+<feature title="Block Game" figure="left" light="assets/home/examples/craft-light.gif" dark="assets/home/examples/craft-dark.gif" alt="Xnano Craft, a 3D block game in the terminal. The player walks toward a lit log cabin while the sky changes from sunset to night.">
+    [Xnano Craft](https://github.com/hsaeed3/xnano-examples/tree/main/xnano-craft) is a 3D game in which the player digs, builds and crafts. The game calculates each picture with NumPy and converts it to colored characters. xnano draws those characters, reads the keys and the mouse, and plays the sounds. The recording shows a walk to a cabin at sunset.
 </feature>
 
-<feature title="Audio Support" figure="right" light="assets/home/sound-light.gif" dark="assets/home/sound-dark.gif" alt="Pixel piano keys pressed as xnano plays their notes">
-    xnano treats audio content as a first-class citizen, with the ability to synthesize music with MIDI patterns, play back audio files, and capture microphone input. It can even generate sound effects in real time.
+<feature title="Step Sequencer" figure="right" light="assets/home/examples/beat-maker-light.gif" dark="assets/home/examples/beat-maker-dark.gif" alt="A step sequencer in the terminal. A pattern plays across eight rows of pads, then a panel of knobs opens and the filter knob turns.">
+    A [step sequencer](https://github.com/hsaeed3/xnano-examples/tree/main/xnano-beat-maker) with eight tracks of sixteen steps. [`xnano-audio`](documentation/going-further/sound.md) makes the drum, bass and piano notes, and adds the filter, delay and reverb that the knobs control. The beat clock of the canvas sets the time at which each note starts.
 </feature>
 
-<feature title="Effects" figure="left" light="assets/home/effects-light.gif" dark="assets/home/effects-dark.gif" alt="Eight gradient cards in a grid, each playing in turn the tachyonfx effects named under it: dissolve and coalesce, sweeps, a hue shift, evolving symbols, slides, fades, paint and lighten">
-    Anything on screen can dissolve, sweep, slide, fade or shift its colors with [`tachyonfx`](https://github.com/ratatui/tachyonfx)'s effects, each started by name with `placement.fx`. Sounds take [effects](api-reference/xnano/effects.md) such as reverb and delay the same way.
+<feature title="System Monitor" figure="left" light="assets/home/examples/system-monitor-light.gif" dark="assets/home/examples/system-monitor-dark.gif" alt="A system monitor in the terminal. Processor, memory and network panels update above a list of processes, which changes to a tree and then shows the details of one process.">
+    A [system monitor](https://github.com/hsaeed3/xnano-examples/tree/main/xnano-system-monitor) that shows processor, memory, network, disk and process data. It reads the data with `psutil` on a separate thread. A [hook](documentation/core-concepts/time.md) runs on each frame and draws new values when they arrive. Other hooks sort, search and select processes with the keys or the mouse.
 </feature>
 
-<feature title="AI Native" figure="right" light="assets/home/ai-light.gif" dark="assets/home/ai-dark.gif" alt="A request for a now playing card typed into an xnano program, the program a model wrote for it shown beside the card it draws in the sandbox, then a second request that turns the card pink">
-    [`xnano.ai`](api-reference/xnano/ai.md) lets models read the canvas and answer in xnano values: choices, verdicts, text, pixel art, widgets and melodies, and gives any pydantic-ai agent tools to see and change it. Code a model writes runs in a [sandbox](api-reference/xnano/sandbox.md) that can draw on the canvas but cannot reach files, the network or the rest of your program.
+<feature title="AI Widgets" figure="right" light="assets/home/ai-light.gif" dark="assets/home/ai-dark.gif" alt="A request for a now playing card is typed into an xnano program. The program that a model wrote appears beside the card that it draws. A second request turns the card pink.">
+    This program sends a request to a language model with `ComponentModel` from [`xnano.ai`](api-reference/xnano/ai.md). The model answers with a short program that draws a widget. The program runs in a [sandbox](api-reference/xnano/sandbox.md), which can draw on the canvas but cannot reach files, the network or the rest of your code. The recording replays saved answers from Claude Haiku 4.5.
 </feature>
 </features>
 <!-- markdownlint-enable MD013 -->

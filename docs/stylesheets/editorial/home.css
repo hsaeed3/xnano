@@ -1,12 +1,12 @@
 /*
   xnano editorial theme: home.
 
-  The homepage is a sequence of spreads laid straight on the drafting table: a constructed
-  wordmark, an asymmetric statement beside a terminal exhibit, an index of the manual and
-  three spreads on what the framework draws, plays and hears.
+  The homepage: what xnano is, beside a panel with the command that runs its demo, with the
+  star standing on the panel. Then a spread for each feature, an example that runs in the browser, and where to go next. Space and each section's
+  own heading set the sections apart.
 */
 
-/* The homepage is not printed on a sheet: its compositions sit on the table itself. */
+/* The homepage sits on the table itself, with no contents column. */
 .md-main__inner:has(.xn-home) {
     min-height: 0;
     margin-top: 0;
@@ -28,334 +28,374 @@
 }
 
 .md-content__inner:has(.xn-home) {
-    padding: 0 1.2rem;
+    padding: 0 var(--xn-space-24);
 }
 
 .xn-home {
-    --xn-box: 3.2rem;
-    padding-top: 2.6rem;
+    max-width: 60rem;
+    margin: 0 auto;
+    padding-bottom: var(--xn-space-48);
 }
 
-/* Every spread opens with a running rule: its number on the left, its subject on the right. */
-.xn-home .xn-rule {
-    border-bottom-color: var(--xn-rule-strong);
+/* A section's heading, set like the headings of the manual. */
+.md-typeset .xn-home__heading {
+    margin: 0 0 var(--xn-space-12);
+    padding: 0;
 }
 
-/* ── 01: the constructed wordmark ──────────────────────────────────────────────────── */
-.xn-hero__kicker {
-    margin: 2.4rem 0 0.4rem calc(var(--xn-box) + 0.8rem);
-    color: var(--xn-ink);
+/* ── What xnano is, beside the command that runs its demo ──────────────────────────── */
+.xn-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--xn-space-48);
+    padding: 4.4rem 0 4rem;
 }
 
-.xn-construct {
-    display: block;
-}
-
-.xn-construct__frame {
-    position: relative;
-    width: fit-content;
-    padding: var(--xn-box) calc(var(--xn-box) + 0.8rem);
-}
-
-.xn-construct__word {
-    position: relative;
-    display: block;
-    width: fit-content;
-    padding: 0 0.03em;
-    /* Trim the line box to the letters: a lowercase word runs from x-height to baseline. */
-    text-box: trim-both ex alphabetic;
+.md-typeset .xn-hero__title {
+    margin: 0;
+    padding: 0;
     color: var(--xn-ink);
     font-family: var(--xn-font-display);
-    font-size: var(--xn-size-wordmark);
-    font-weight: 600;
-    letter-spacing: -0.055em;
-    line-height: 0.8;
+    font-size: clamp(2rem, 4.2vw, 3rem);
+    font-weight: 400;
+    letter-spacing: -0.025em;
+    line-height: 1.08;
+    text-wrap: balance;
 }
 
-/* The word's bounding box, in the accent like a drafting annotation. */
-.xn-construct__word::after {
-    content: "";
+.md-typeset .xn-hero__title .headerlink {
+    display: none;
+}
+
+/* "extremely nano", set in Geist Pixel within the serif title: under the pointer it glitches
+   for a moment, two copies in the star's color and the accent jumping across slices of it,
+   then settles in the star's color with a faint split of the two. The letters keep their
+   face, so the line never moves. */
+.xn-glitch {
+    position: relative;
+    display: inline-block;
+    font-family: var(--xn-font-pixel);
+    letter-spacing: 0;
+    /* The pixel face's space is a full cell; this brings it near the serif's own space. */
+    word-spacing: -0.17em;
+    transition:
+        color var(--xn-speed) var(--xn-ease),
+        text-shadow var(--xn-speed) var(--xn-ease);
+}
+
+.xn-glitch::before,
+.xn-glitch::after {
+    content: attr(data-text);
     position: absolute;
     inset: 0;
-    border: var(--xn-rule) solid var(--xn-accent);
+    opacity: 0;
+    pointer-events: none;
 }
 
-.xn-construct__guide {
-    position: absolute;
-    background: var(--xn-accent);
-    opacity: 0.45;
+.xn-glitch::before {
+    color: var(--xn-mascot-tint);
 }
 
-.xn-construct__guide--top,
-.xn-construct__guide--bottom {
-    left: 0;
-    right: 0;
-    height: var(--xn-rule);
+.xn-glitch::after {
+    color: var(--xn-accent);
 }
 
-.xn-construct__guide--top {
-    top: var(--xn-box);
+.xn-glitch:hover {
+    color: var(--xn-mascot-tint);
+    text-shadow:
+        -1px 0 color-mix(in srgb, var(--xn-accent) 55%, transparent),
+        1px 0 color-mix(in srgb, var(--xn-mascot-tint) 45%, transparent);
+    animation: xn-glitch-jolt 420ms steps(1, end) 1;
 }
 
-.xn-construct__guide--bottom {
-    bottom: var(--xn-box);
+.xn-glitch:hover::before {
+    animation: xn-glitch-slices-first 420ms steps(1, end) 1;
 }
 
-.xn-construct__guide--left,
-.xn-construct__guide--right {
-    top: 0;
-    bottom: 0;
-    width: var(--xn-rule);
+.xn-glitch:hover::after {
+    animation: xn-glitch-slices-second 420ms steps(1, end) 1;
 }
 
-.xn-construct__guide--left {
-    left: calc(var(--xn-box) + 0.8rem);
+@keyframes xn-glitch-jolt {
+    0% { transform: translate(0, 0); }
+    20% { transform: translate(-2px, 0); }
+    40% { transform: translate(1px, 0); }
+    60% { transform: translate(-1px, 0); }
+    80% { transform: translate(2px, 0); }
+    100% { transform: translate(0, 0); }
 }
 
-.xn-construct__guide--right {
-    right: calc(var(--xn-box) + 0.8rem);
+@keyframes xn-glitch-slices-first {
+    0% { opacity: 1; transform: translate(-4px, 0); clip-path: inset(12% 0 58% 0); }
+    20% { opacity: 1; transform: translate(4px, 0); clip-path: inset(58% 0 18% 0); }
+    40% { opacity: 1; transform: translate(-3px, 0); clip-path: inset(34% 0 44% 0); }
+    60% { opacity: 1; transform: translate(3px, 0); clip-path: inset(72% 0 6% 0); }
+    80% { opacity: 1; transform: translate(-2px, 0); clip-path: inset(2% 0 80% 0); }
+    100% { opacity: 0; }
 }
 
-/* Registration boxes at the four corners of the drawing. */
-.xn-construct__corner {
-    position: absolute;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--xn-box);
-    height: var(--xn-box);
-    border: var(--xn-rule) solid var(--xn-rule-subtle);
-    background: var(--xn-sheet);
+@keyframes xn-glitch-slices-second {
+    0% { opacity: 1; transform: translate(4px, 0); clip-path: inset(64% 0 12% 0); }
+    20% { opacity: 1; transform: translate(-4px, 0); clip-path: inset(8% 0 70% 0); }
+    40% { opacity: 1; transform: translate(3px, 0); clip-path: inset(46% 0 30% 0); }
+    60% { opacity: 1; transform: translate(-3px, 0); clip-path: inset(20% 0 62% 0); }
+    80% { opacity: 1; transform: translate(2px, 0); clip-path: inset(80% 0 2% 0); }
+    100% { opacity: 0; }
 }
 
-.xn-construct__corner::after {
-    content: "\00d7";
-    color: var(--xn-ink-3);
-    font-family: var(--xn-font-mono);
-    font-size: 0.62rem;
+@media (prefers-reduced-motion: reduce) {
+    .xn-glitch:hover,
+    .xn-glitch:hover::before,
+    .xn-glitch:hover::after {
+        animation: none;
+    }
 }
 
-.xn-construct__corner--top-left { top: 0; left: 0; }
-.xn-construct__corner--top-right { top: 0; right: 0; }
-.xn-construct__corner--bottom-left { bottom: 0; left: 0; }
-.xn-construct__corner--bottom-right { bottom: 0; right: 0; }
-
-/* The word's real measurements, filled in by js/construction.js. */
-.xn-construct__height,
-.xn-construct__width {
-    position: absolute;
-    display: flex;
-    align-items: center;
+.md-typeset .xn-hero__lead {
+    max-width: 30em;
+    margin: var(--xn-space-16) 0 0;
     color: var(--xn-ink-2);
-    font-family: var(--xn-font-mono);
-    font-size: 0.52rem;
-    letter-spacing: 0.06em;
-}
-
-.xn-construct__height {
-    top: 50%;
-    left: 0;
-    width: calc(var(--xn-box) + 0.8rem);
-    justify-content: flex-end;
-    gap: 0.35rem;
-    transform: translateY(-50%);
-}
-
-.xn-construct__height::after {
-    content: "";
-    width: 0.5rem;
-    height: var(--xn-rule);
-    background: var(--xn-accent);
-}
-
-.xn-construct__width {
-    left: calc(var(--xn-box) + 0.8rem);
-    right: calc(var(--xn-box) + 0.8rem);
-    bottom: calc(var(--xn-box) / 2 - 0.35rem);
-    gap: 0.5rem;
-}
-
-.xn-construct__width::before,
-.xn-construct__width::after {
-    content: "";
-    flex: 1;
-    height: 0.4rem;
-    background:
-        linear-gradient(var(--xn-accent), var(--xn-accent)) center / 100% var(--xn-rule) no-repeat;
-}
-
-.xn-construct__width::before {
-    box-shadow: inset var(--xn-rule) 0 0 var(--xn-accent);
-}
-
-.xn-construct__width::after {
-    box-shadow: inset calc(-1 * var(--xn-rule)) 0 0 var(--xn-accent);
-}
-
-/* ── The statement and its actions ─────────────────────────────────────────────────── */
-.xn-split {
-    position: relative;
-    margin-top: 3.6rem;
-    padding-top: 2.4rem;
-    border-top: var(--xn-rule) solid var(--xn-rule-subtle);
-}
-
-.xn-split__mark {
-    position: absolute;
-    top: 48%;
-}
-
-.xn-split__mark--left {
-    left: -2.4rem;
-}
-
-.xn-split__mark--right {
-    right: -2.4rem;
-}
-
-.xn-statement {
-    max-width: 23em;
-    margin: 0.2rem 0 0;
-    color: var(--xn-ink);
-    font-family: var(--xn-font-mono);
-    font-size: 0.88rem;
-    line-height: 1.62;
+    font-size: 0.8rem;
+    line-height: 1.55;
 }
 
 .xn-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.8rem;
-    margin: 2rem 0 2.6rem;
+    gap: var(--xn-space-12);
+    margin-top: var(--xn-space-32);
 }
 
-.xn-meta span {
-    margin: 0 0.7em;
-    color: var(--xn-rule-strong);
-}
-
-.md-typeset .xn-terminal,
-.md-typeset .xn-spread__figure {
-    text-align: left;
-}
-
-.xn-terminal .md-clipboard,
-.xn-terminal .md-code__nav {
-    display: none;
-}
-
-/* The hero's example: its code, then what it draws, in the page's own colors. */
-.xn-terminal {
-    --xn-crop-color: var(--xn-rule-strong);
+/* The demo: the outer cel of a code block, tinted with the star's color, holding the command
+   on an inner cel. The star stands on its top edge. */
+.xn-hero__demo {
     position: relative;
-    margin: 0;
-    border: var(--xn-rule) solid var(--xn-rule-subtle);
-    background: var(--xn-code-bg);
-    color: var(--xn-ink);
-}
-
-/* The showcase: rhythm games made with xnano, one tab and one recording for each. The
-   recordings are drawn on the page's color, so the frame alone sets them apart. */
-.xn-showcase {
-    --xn-crop-color: var(--xn-rule-strong);
     min-width: 0;
+}
+
+.xn-hero__mascot {
+    --xn-mascot-size: 2.2rem;
+    position: absolute;
+    right: var(--xn-space-32);
+    bottom: calc(100% - var(--xn-rule));
+}
+
+.xn-demo {
+    --xn-cel-inset: var(--xn-space-4);
+    padding: 0 var(--xn-cel-inset) var(--xn-cel-inset);
+    border: var(--xn-rule) solid color-mix(in srgb, var(--xn-mascot-tint) 24%, var(--xn-rule-subtle));
+    border-radius: calc(var(--xn-radius) + var(--xn-cel-inset)) !important;
+    background: color-mix(in srgb, var(--xn-mascot-tint) 10%, var(--xn-page));
+}
+
+.xn-command {
+    display: grid;
+    gap: var(--xn-space-2);
+    padding-top: var(--xn-space-12);
+}
+
+.md-typeset .xn-command__title,
+.md-typeset .xn-command__text {
     margin: 0;
-    border: var(--xn-rule) solid var(--xn-rule-subtle);
-    background: var(--xn-page);
+    padding: 0 calc(var(--xn-space-12) + var(--xn-rule));
 }
 
-.xn-showcase__tabs {
-    display: flex;
-    border-bottom: var(--xn-rule) solid var(--xn-rule-subtle);
-    background: var(--xn-sheet);
+.md-typeset .xn-command__title {
+    color: var(--xn-ink);
+    font-family: var(--xn-font-pixel);
+    font-size: 0.7rem;
+    line-height: 1.4;
 }
 
-.xn-showcase__tab {
-    padding: var(--xn-space-12) var(--xn-space-16);
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: transparent;
+.md-typeset .xn-command__text {
     color: var(--xn-ink-3);
-    cursor: pointer;
-    font-family: var(--xn-font-mono);
-    font-size: var(--xn-size-label);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    transition:
-        color var(--xn-speed) var(--xn-ease),
-        border-color var(--xn-speed) var(--xn-ease);
-}
-
-.xn-showcase__tab:hover {
-    color: var(--xn-ink);
-}
-
-.xn-showcase__tab[aria-selected="true"] {
-    border-bottom-color: var(--xn-accent);
-    color: var(--xn-ink);
-}
-
-.xn-showcase__tab:focus-visible {
-    outline: var(--xn-rule) solid var(--xn-accent);
-    outline-offset: calc(-1 * var(--xn-space-4));
-}
-
-.xn-showcase__panel img {
-    display: block;
-    width: 100%;
-    height: auto;
-}
-
-.md-typeset .xn-showcase__caption {
-    margin: 0;
-    padding: var(--xn-space-12) var(--xn-space-16);
-    border-top: var(--xn-rule) solid var(--xn-rule-subtle);
-    background: var(--xn-sheet);
-    color: var(--xn-ink-2);
-    font-size: 0.66rem;
+    font-size: 0.64rem;
     line-height: 1.5;
 }
 
-.md-typeset .xn-showcase__caption a {
-    margin-left: var(--xn-space-4);
+.xn-command__line {
+    display: flex;
+    align-items: center;
+    gap: var(--xn-space-8);
+    margin-top: var(--xn-space-8);
+    padding: var(--xn-space-8) var(--xn-space-8) var(--xn-space-8) var(--xn-space-12);
+    border: var(--xn-rule) solid var(--xn-rule-subtle);
+    border-radius: var(--xn-radius) !important;
+    background: var(--xn-code-bg);
     font-family: var(--xn-font-mono);
-    font-size: 0.6rem;
+    font-size: 0.72rem;
 }
 
-/* ── 03 and 04: the rhythm games, and the example that runs in the browser ─────────── */
-/* Each is a short text beside its exhibit: the games' recordings, or the runnable example. */
-.xn-games,
-.xn-playground {
+.xn-command__prompt {
+    color: var(--xn-accent);
+}
+
+.md-typeset .xn-command__line code {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--xn-ink);
+    font-size: inherit;
+}
+
+.xn-command__copy {
+    display: inline-grid;
+    place-items: center;
+    width: 1.4rem;
+    height: 1.4rem;
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--xn-ink-3);
+    cursor: pointer;
+    transition: color var(--xn-speed) var(--xn-ease);
+}
+
+.xn-command__copy:hover,
+.xn-command__copy:focus-visible {
+    color: var(--xn-ink);
+}
+
+.xn-command__copy svg {
+    width: 0.8rem;
+    height: 0.8rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ── A spread for each feature: its name and text beside its animation ───────────── */
+.xn-spreads {
+    display: grid;
+    gap: 4rem;
+}
+
+xn-features {
+    display: grid;
+    gap: 4rem;
+}
+
+.xn-spread {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    grid-template-areas:
+        "word figure"
+        "text figure";
+    column-gap: var(--xn-space-48);
+    row-gap: var(--xn-space-12);
+}
+
+.xn-spread--reverse {
+    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+    grid-template-areas:
+        "figure word"
+        "figure text";
+}
+
+.md-typeset .xn-spread__word {
+    grid-area: word;
+    align-self: end;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: var(--xn-ink);
+    font-family: var(--xn-font-display);
+    font-size: var(--xn-size-section);
+    font-weight: 400;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+}
+
+.md-typeset .xn-spread__word::before,
+.md-typeset .xn-spread__word::after {
+    display: none;
+}
+
+.xn-spread__text {
+    grid-area: text;
+    align-self: start;
+    max-width: 28rem;
+    margin: 0;
+    color: var(--xn-ink-2);
+    font-size: 0.75rem;
+    line-height: 1.55;
+}
+
+.md-typeset .xn-spread__text > p {
+    margin: 0;
+}
+
+.md-typeset .xn-spread__text > p + p {
+    margin-top: 0.7em;
+}
+
+.md-typeset .xn-spread__figure {
+    grid-area: figure;
+    align-self: center;
+    margin: 0;
+    overflow: hidden;
+    border: var(--xn-rule) solid var(--xn-rule-subtle);
+    background: var(--xn-page);
+    text-align: left;
+}
+
+.xn-spread__figure img {
+    display: block;
+    width: 100%;
+}
+
+/* The page's own text around the features: only its title, which names the page but is not
+   shown, because the hero has the heading. */
+.xn-home__text {
+    max-width: var(--xn-reading);
+}
+
+.xn-home__text > h1:first-child {
+    display: none;
+}
+
+/* ── The example that runs in the browser ─────────────────────────────────────────── */
+/* A short text beside its exhibit, the runnable example. */
+.xn-playground,
+.xn-index {
     margin-top: 5.2rem;
 }
 
 .xn-exhibit {
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    gap: 3.2rem;
+    gap: var(--xn-space-48);
     align-items: start;
-    margin-top: var(--xn-space-32);
 }
 
 .md-typeset .xn-exhibit__text p {
-    max-width: 23em;
-    margin: 0 0 var(--xn-space-16);
+    max-width: 26em;
+    margin: 0 0 var(--xn-space-12);
     color: var(--xn-ink-2);
     font-size: 0.75rem;
-    line-height: 1.6;
-}
-
-.md-typeset .xn-exhibit__text .xn-exhibit__lead {
-    color: var(--xn-ink);
-    font-family: var(--xn-font-mono);
-    font-size: 0.88rem;
-    line-height: 1.62;
+    line-height: 1.55;
 }
 
 /* The runnable example: a bar, the editor, a bar, then the output as a terminal screen.
    As a grid item it may shrink below its longest line, which then scrolls. */
-.xn-runnable {
+.md-typeset .xn-terminal {
+    position: relative;
     min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    border: var(--xn-rule) solid var(--xn-rule-subtle);
+    background: var(--xn-code-bg);
+    color: var(--xn-ink);
+    text-align: left;
+}
+
+.xn-terminal .md-clipboard,
+.xn-terminal .md-code__nav {
+    display: none;
 }
 
 .md-typeset .xn-runnable .pyodide {
@@ -367,16 +407,14 @@
 
 .md-typeset .xn-runnable .pyodide-editor-bar {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     margin: 0;
     padding: var(--xn-space-8) var(--xn-space-16);
     border-bottom: var(--xn-rule) solid var(--xn-rule-subtle);
     color: var(--xn-ink-3);
-    font-family: var(--xn-font-mono);
-    font-size: var(--xn-size-label);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+    font-family: var(--xn-font-pixel);
+    font-size: 0.6rem;
 }
 
 .md-typeset .xn-runnable .pyodide > .pyodide-editor-bar ~ .pyodide-editor-bar {
@@ -406,8 +444,8 @@
 .md-typeset .xn-runnable .pyodide-editor {
     margin: 0;
     padding: var(--xn-space-12) var(--xn-space-16);
-    font-size: 0.56rem;
-    line-height: 1.6;
+    font-size: 0.6rem;
+    line-height: 1.5;
     overflow-x: auto;
 }
 
@@ -426,7 +464,7 @@
     background: transparent;
     color: var(--xn-terminal-foreground);
     font-family: var(--xn-font-mono);
-    font-size: 0.56rem;
+    font-size: 0.6rem;
     line-height: 1.2;
     white-space: pre;
 }
@@ -437,36 +475,29 @@
     padding: var(--xn-space-8) var(--xn-space-16);
     border-top: var(--xn-rule) solid var(--xn-rule-subtle);
     color: var(--xn-ink-3);
-    font-family: var(--xn-font-mono);
-    font-size: var(--xn-size-label);
+    font-family: var(--xn-font-text);
+    font-size: 0.62rem;
     font-style: normal;
-    letter-spacing: 0.02em;
     line-height: 1.5;
     text-align: left;
     text-transform: none;
 }
 
-/* ── 05: where to go next ─────────────────────────────────────────────────────────── */
-.xn-index {
-    margin-top: 5.2rem;
-}
-
+/* ── Where to go next: a card for each part of the manual ─────────────────────────── */
 .md-typeset ul.xn-index__list {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--xn-space-12);
     margin: 0;
     padding: 0;
-    border-bottom: var(--xn-rule) solid var(--xn-rule-subtle);
     list-style: none;
 }
 
+/* The theme indents every list for prose; these lists are layouts, not prose. */
+.md-typeset .xn-index__list,
 .md-typeset .xn-index__list > li {
-    margin: 0;
+    margin: 0 !important;
     padding: 0;
-}
-
-.xn-index__list > li + li {
-    border-left: var(--xn-rule) solid var(--xn-rule-subtle);
 }
 
 /* An entry: its icon, its title, a sentence, and the path it leads to. */
@@ -476,34 +507,30 @@
     align-items: flex-start;
     gap: var(--xn-space-8);
     height: 100%;
-    padding: var(--xn-space-24) var(--xn-space-24) var(--xn-space-20);
+    padding: var(--xn-space-16);
+    border: var(--xn-rule) solid var(--xn-rule-subtle);
+    background: var(--xn-sheet);
     color: var(--xn-ink);
     text-decoration: none;
-    transition: background-color var(--xn-speed) var(--xn-ease);
+    transition:
+        background-color var(--xn-speed) var(--xn-ease),
+        border-color var(--xn-speed) var(--xn-ease);
 }
 
-.md-typeset a.xn-index__entry:hover {
-    background-color: var(--xn-sheet);
+.md-typeset a.xn-index__entry:is(:hover, :focus-visible) {
+    border-color: var(--xn-rule-strong);
+    background: color-mix(in srgb, var(--xn-ink) 3%, var(--xn-sheet));
 }
 
 .md-typeset a.xn-index__entry:focus-visible {
     outline: var(--xn-rule) solid var(--xn-accent);
-    outline-offset: calc(-1 * var(--xn-rule));
+    outline-offset: 2px;
 }
 
-/* The icon sits in a square tile two icons wide, outlined like the site's buttons. */
 .xn-index__icon {
-    display: grid;
-    place-items: center;
-    width: calc(2 * var(--xn-icon));
-    height: calc(2 * var(--xn-icon));
-    margin-bottom: var(--xn-space-8);
-    border: var(--xn-rule) solid var(--xn-rule-strong);
-    background-color: var(--xn-sheet);
-    color: var(--xn-ink-2);
-    transition:
-        border-color var(--xn-speed) var(--xn-ease),
-        color var(--xn-speed) var(--xn-ease);
+    display: inline-flex;
+    color: var(--xn-ink-3);
+    transition: color var(--xn-speed) var(--xn-ease);
 }
 
 .xn-index__icon svg {
@@ -516,15 +543,13 @@
     stroke-linejoin: round;
 }
 
-.xn-index__entry:hover .xn-index__icon,
-.xn-index__entry:focus-visible .xn-index__icon {
-    border-color: var(--xn-ink);
+.xn-index__entry:is(:hover, :focus-visible) .xn-index__icon {
     color: var(--xn-ink);
 }
 
 .xn-index__title {
     font-family: var(--xn-font-text);
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     font-weight: 500;
     line-height: 1.4;
 }
@@ -538,149 +563,37 @@
         transform var(--xn-speed) var(--xn-ease);
 }
 
-.xn-index__entry:hover .xn-arrow,
-.xn-index__entry:focus-visible .xn-arrow {
+.xn-index__entry:is(:hover, :focus-visible) .xn-arrow {
     color: var(--xn-accent);
     transform: translate(0.1rem, -0.1rem);
 }
 
 .xn-index__text {
     color: var(--xn-ink-2);
-    font-size: 0.7rem;
+    font-size: 0.66rem;
     line-height: 1.5;
 }
 
 /* The path sits at the foot of the entry, so the entries end on one line. */
 .xn-index__path {
     margin-top: auto;
-    padding-top: var(--xn-space-12);
+    padding-top: var(--xn-space-4);
     color: var(--xn-ink-3);
     font-family: var(--xn-font-mono);
-    font-size: var(--xn-size-label);
-    letter-spacing: 0.02em;
+    font-size: 0.58rem;
 }
 
-/* ── 02: spreads ───────────────────────────────────────────────────────────────────── */
-.xn-spreads {
-    margin-top: 5.2rem;
-}
-
-.xn-spread {
-    display: grid;
-    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-    grid-template-areas:
-        "word figure"
-        "text figure";
-    column-gap: 3.2rem;
-    row-gap: 1.2rem;
-    padding: 3rem 0 3.2rem;
-    border-bottom: var(--xn-rule) solid var(--xn-rule-subtle);
-}
-
-.xn-spread--reverse {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    grid-template-areas:
-        "figure word"
-        "figure text";
-}
-
-.md-typeset .xn-spread__word {
-    grid-area: word;
-    align-self: end;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    color: var(--xn-ink);
-    font-family: var(--xn-font-display);
-    font-size: var(--xn-size-editorial);
-    font-weight: 400;
-    letter-spacing: -0.045em;
-    line-height: 0.9;
-}
-
-.md-typeset .xn-spread__word::before,
-.md-typeset .xn-spread__word::after {
-    display: none;
-}
-
-.xn-spread__text {
-    grid-area: text;
-    align-self: start;
-    max-width: 25rem;
-    margin: 0;
-    color: var(--xn-ink-2);
-    font-size: 0.8rem;
-    line-height: 1.6;
-}
-
-.md-typeset .xn-spread__figure {
-    grid-area: figure;
-    align-self: center;
-    margin: 0;
-}
-
-/* The animations are drawn on the table's own color, so they sit on it without a frame. */
-.xn-spread__figure img {
-    display: block;
-    width: 100%;
-}
-
-/* The examples' wrapper, and the page's own text around it: only the title, which the
-   homepage keeps for its outline but does not show. */
-xn-features {
-    display: block;
-}
-
-.xn-home__text {
-    max-width: var(--xn-reading);
-}
-
-.md-typeset .xn-spread__text > p {
-    margin: 0;
-}
-
-.md-typeset .xn-spread__text > p + p {
-    margin-top: 0.7em;
-}
-
-.xn-home__text > h1:first-child {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-}
-
-/* ── Narrower screens: the compositions re-stack ───────────────────────────────────── */
+/* ── Narrower screens: the columns stack ──────────────────────────────────────────── */
 @media (max-width: 59.9375em) {
-    .xn-home {
-        --xn-box: 2.2rem;
-    }
-
-    .xn-construct {
+    .xn-hero {
         grid-template-columns: minmax(0, 1fr);
-        gap: 1rem;
-    }
-
-    .xn-split__mark {
-        display: none;
+        gap: 3.6rem;
+        padding: 2.8rem 0 3.2rem;
     }
 
     .xn-exhibit {
         grid-template-columns: minmax(0, 1fr);
         gap: var(--xn-space-24);
-    }
-
-    .md-typeset ul.xn-index__list {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .xn-index__list > li:nth-child(odd) {
-        border-left: 0;
-    }
-
-    .xn-index__list > li:nth-child(n + 3) {
-        border-top: var(--xn-rule) solid var(--xn-rule-subtle);
     }
 
     .xn-spread,
@@ -691,99 +604,33 @@ xn-features {
             "text"
             "figure";
     }
+
+    .xn-spreads,
+    xn-features {
+        gap: 3.2rem;
+    }
+
+        .xn-playground,
+    .xn-index {
+        margin-top: 4rem;
+    }
 }
 
 @media (max-width: 44.9375em) {
-    .xn-home {
-        --xn-box: 1.4rem;
+    .md-content__inner:has(.xn-home) {
+        padding: 0 var(--xn-space-16);
+    }
+
+    .xn-hero {
         padding-top: 1.6rem;
     }
 
-    .xn-hero__kicker {
-        margin-left: 0;
-    }
-
-    .xn-construct__frame {
-        width: 100%;
-        padding-left: 0.6rem;
-        padding-right: 0.6rem;
-    }
-
-    .xn-construct__word {
-        font-size: 22vw;
-    }
-
-    .xn-construct__corner,
-    .xn-construct__height {
-        display: none;
-    }
-
-    .xn-construct__guide--left {
-        left: 0.6rem;
-    }
-
-    .xn-construct__guide--right {
-        right: 0.6rem;
-    }
-
-    .xn-construct__width {
-        left: 0.6rem;
-        right: 0.6rem;
+    .xn-hero__mascot {
+        --xn-mascot-size: 1.9rem;
+        right: var(--xn-space-16);
     }
 
     .md-typeset ul.xn-index__list {
         grid-template-columns: minmax(0, 1fr);
     }
-
-    .xn-index__list > li + li {
-        border-left: 0;
-        border-top: var(--xn-rule) solid var(--xn-rule-subtle);
-    }
-
-    /* Each entry becomes a row: the icon beside its title, sentence and path. */
-    .md-typeset a.xn-index__entry {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-        grid-template-areas:
-            "icon title"
-            "icon text"
-            "icon path";
-        column-gap: var(--xn-space-16);
-        row-gap: var(--xn-space-4);
-        padding: var(--xn-space-20) 0;
-    }
-
-    .md-typeset a.xn-index__entry:hover {
-        background-color: transparent;
-    }
-
-    .xn-index__icon {
-        grid-area: icon;
-        margin-bottom: 0;
-    }
-
-    .xn-index__title {
-        grid-area: title;
-    }
-
-    .xn-index__text {
-        grid-area: text;
-    }
-
-    .xn-index__path {
-        grid-area: path;
-        padding-top: var(--xn-space-4);
-    }
-}
-
-/* The theme indents every list for prose; these lists are layouts, not prose. */
-.md-typeset .xn-index__list,
-.md-typeset .xn-index__list > li {
-    margin-left: 0 !important;
-    margin-right: 0 !important;
-}
-
-.xn-statement em {
-    font-family: var(--xn-font-display);
-    font-style: italic;
 }

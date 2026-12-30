@@ -34,8 +34,10 @@ from xnano._internal._axes import (
     check_layer,
     check_point,
     check_size,
+    hold_within,
     is_static_expression,
     reads_pointer,
+    round_half_away,
 )
 from xnano._internal._dynamic_operations import DynamicOperation
 from xnano._runtime._flow import FLOW_POSITION
@@ -44,6 +46,7 @@ from xnano._schema._axes import Axis, AxisName, Bound, NumericExpression
 from xnano._schema._content import Content
 from xnano._schema._generics import DepsT, StateT, WrittenDepsT, WrittenStateT
 from xnano._schema._layout import EdgeBehavior
+from xnano.art._images import ImageSource, cells_within_limits, image_size
 from xnano.effects._properties import WritableEffectProperties
 from xnano.effects._registry import apply_effects
 from xnano.errors import TerminalClosedError, TerminalError
@@ -195,6 +198,9 @@ class Placement(_Hooked[DepsT, StateT], _TextModifiers):
     _wrapped_text: str | _core.StyledText | None = None
     _wrapped_width: int | None = None
     _decorated: Decorated | None = None
+    # The picture an image placement shows, which is converted to the size it has.
+    _image: ImageSource | None = None
+    _is_fitting_image: bool = False
     _has_nested: bool = False
     _state_namespace: StateNamespace | None = None
     _driver: _ComponentDriver | None = None
@@ -634,16 +640,7 @@ class Placement(_Hooked[DepsT, StateT], _TextModifiers):
         low_bound, high_bound, _ = limits
         low = None if low_bound is None else resolve(low_bound)
         high = None if high_bound is None else resolve(high_bound)
-        if low is not None and high is not None and low > high:
-            raise ValueError(
-                f'The range for {axis} starts at {low:g} but ends at {high:g}. Its bounds '
-                f'are expressions, so check that the first never exceeds the second.'
-            )
-        if low is not None:
-            value = max(value, low)
-        if high is not None:
-            value = min(value, high)
-        return value
+        return hold_within(value, low, high, axis)
 
     def _resolve_offline(self, bound: Bound) -> float | None:
         if isinstance(bound, (int, float)):
@@ -662,10 +659,95 @@ class Placement(_Hooked[DepsT, StateT], _TextModifiers):
             value = self._clamp(axis, value, self._resolve_offline)
         except _core.RuntimeRequiredError:
             pass
-        self._assign(axis, _round_half_away(value))
+        self._assign(axis, round_half_away(value))
+        if axis in ('width', 'height'):
+            self._fit_image(self._resolve_offline)
+
+    def _sizes_itself(self, axis: AxisName) -> bool:
+        """Whether the picture of an image placement decides its size on this axis."""
+        return (
+            self._image is not None
+            and axis in ('width', 'height')
+            and axis not in self._given_sizes
+        )
+
+    def _fit_image(self, resolve: Callable[[Bound], float | None]) -> None:
+        """
+        Convert the picture of an image placement to the size the placement has.
+
+        A size that was given stays. The picture decides the other one, held inside its range.
+        """
+        source = self._image
+        if source is None or self._is_placing or self._is_fitting_image or self._removed:
+            return
+        content = self._content
+        insets = None if self._decorated is None else self._decorated.insets
+        extra_width = 0 if insets is None else insets.horizontal
+        extra_height = 0 if insets is None else insets.vertical
+
+        def clamp(axis: AxisName, cells: int) -> int:
+            extra = extra_width if axis == 'width' else extra_height
+            return self._clamp_picture(axis, cells, extra, resolve)
+
+        columns, rows = cells_within_limits(
+            source.picture,
+            content.width if 'width' in self._given_sizes else None,
+            content.height if 'height' in self._given_sizes else None,
+            source.limit,
+            clamp,
+        )
+        self._is_fitting_image = True
+        try:
+            self._show_picture(source, columns, rows, extra_width, extra_height)
+        finally:
+            self._is_fitting_image = False
+
+    def _clamp_picture(
+        self,
+        axis: AxisName,
+        cells: int,
+        extra: int,
+        resolve: Callable[[Bound], float | None],
+    ) -> int:
+        """Hold a size of a picture inside the range of its placement, which has ``extra``."""
+        try:
+            held = self._clamp(axis, cells + extra, resolve)
+        except _core.RuntimeRequiredError:
+            # The canvas works out the range on its next frame.
+            return cells
+        return max(0, round_half_away(held) - extra)
+
+    def _show_picture(
+        self,
+        source: ImageSource,
+        columns: int | None,
+        rows: int | None,
+        extra_width: int,
+        extra_height: int,
+    ) -> None:
+        """Convert a picture to a size, give the placement that size and draw it."""
+        fitted = None
+        if columns == 0 or rows == 0:
+            width, height = image_size(source.picture, columns, rows, source.limit)
+            source.shown_size = None
+        else:
+            fitted = source.fit(columns, rows)
+            if fitted is None:
+                return
+            width, height = fitted.columns, fitted.rows
+        if 'width' not in self._given_sizes:
+            self._assign('width', width + extra_width)
+        if 'height' not in self._given_sizes:
+            self._assign('height', height + extra_height)
+        if fitted is not None:
+            source.show(fitted)
+            self._canvas._request_frame()
 
     def _enforce(self, axis: AxisName) -> None:
         """Hold the current value of an axis inside its range."""
+        if self._sizes_itself(axis):
+            self._fit_image(self._resolve_offline)
+            return
         self._assign_within_limits(axis, getattr(self._buffer, axis))
 
     def _lock_axes(self) -> None:
@@ -687,6 +769,9 @@ class Placement(_Hooked[DepsT, StateT], _TextModifiers):
                     location=axis,
                     input_value=self._bindings[axis][0],
                 )
+        if self._image is not None:
+            # Both sizes are kept together: fixing one must not make the other follow it.
+            self._given_sizes = frozenset((*self._given_sizes, 'width', 'height'))
         for axis in axes:
             self._set_axis(axis, int(getattr(self, axis)))
 
@@ -707,7 +792,15 @@ class Placement(_Hooked[DepsT, StateT], _TextModifiers):
         # Sizes before positions: 'center' and 'right' place the placement by its size.
         order: tuple[AxisName, ...] = ('width', 'height', 'x', 'y')
         axes: list[AxisName] = [axis for axis in order if axis in wanted]
+        is_image_fitted = False
         for axis in axes:
+            if axis in ('x', 'y') and not is_image_fitted:
+                # 'center' and 'right' read the size, so the picture takes its size first.
+                self._fit_image(resolve)
+                is_image_fitted = True
+            if axis not in bindings and self._sizes_itself(axis):
+                # The picture decides this size, and holds it inside its range.
+                continue
             if axis in bindings:
                 expression, _ = bindings[axis]
                 value = expression.evaluate(
@@ -719,9 +812,11 @@ class Placement(_Hooked[DepsT, StateT], _TextModifiers):
                     continue
             else:
                 value = getattr(self._buffer, axis)
-            self._assign(axis, _round_half_away(self._clamp(axis, value, resolve)))
+            self._assign(axis, round_half_away(self._clamp(axis, value, resolve)))
             if axis in self._waiting_axes:
                 self._set_waiting(axis, is_waiting=False)
+        if not is_image_fitted:
+            self._fit_image(resolve)
         self._refresh_wrap()
         return any(flag for _, flag in bindings.values()) or any(
             flag for _, _, flag in limits.values()
@@ -1015,7 +1110,7 @@ class Placement(_Hooked[DepsT, StateT], _TextModifiers):
                 target = self._clamp(axis, current + step, self._resolve_offline)
             except _core.RuntimeRequiredError:
                 target = current + step
-            self._set_axis(axis, binding[0] + _round_half_away(target - current))
+            self._set_axis(axis, binding[0] + round_half_away(target - current))
         return self
 
     def up(self, count: int = 1) -> Placement[DepsT, StateT]:
@@ -1887,11 +1982,6 @@ class Placement(_Hooked[DepsT, StateT], _TextModifiers):
     def __repr__(self) -> str:
         state = 'removed' if self._removed else f'x={self.x}, y={self.y}'
         return f'Placement({state}, width={self.width}, height={self.height})'
-
-
-def _round_half_away(value: float) -> int:
-    """Round to the nearest whole number, halves away from zero."""
-    return int(value + 0.5) if value >= 0 else -int(-value + 0.5)
 
 
 def _wrapped(text: str | _core.StyledText, width: int) -> str | _core.StyledText:
