@@ -7,13 +7,14 @@ Prose from a language model, written whole or streamed into a placement as it ar
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import queue
 import re
 import threading
 import time
 from collections.abc import (
+    AsyncGenerator,
     AsyncIterable,
-    AsyncIterator,
     Coroutine,
     Iterable,
     Iterator,
@@ -183,7 +184,9 @@ class TextModel(TaskModel):
         """
         return _run_blocking(self.generate_async(request, evidence), 'generate')
 
-    def stream_async(self, request: str, evidence: object = None) -> AsyncIterator[str]:
+    def stream_async(
+        self, request: str, evidence: object = None
+    ) -> AsyncGenerator[str, None]:
         """
         Write the text asked for, giving each new piece as the model writes it, with
         ``async for``.
@@ -220,7 +223,7 @@ class TextModel(TaskModel):
         self._require_model('stream')
         return self._stream(self._prompt(request, snapshot(evidence)))
 
-    async def _stream(self, prompt: str) -> AsyncIterator[str]:
+    async def _stream(self, prompt: str) -> AsyncGenerator[str, None]:
         try:
             async with self.agent.run_stream(
                 prompt, output_type=str, usage_limits=self._usage_limits
@@ -242,17 +245,20 @@ class TextModel(TaskModel):
         return _blocking_pieces(self.stream_async(request, evidence), 'stream')
 
 
-def _blocking_pieces(pieces: AsyncIterator[str], operation: str) -> Iterator[str]:
+def _blocking_pieces(pieces: AsyncGenerator[str, None], operation: str) -> Iterator[str]:
     """Iterate over an async stream from code that does not await, on xnano's own loop."""
     waiting: queue.Queue[object] = queue.Queue()
     is_stopped = threading.Event()
 
     async def pump() -> None:
         try:
-            async for piece in pieces:
-                if is_stopped.is_set():
-                    break
-                waiting.put(piece)
+            # Closed by the task that reads it. A stream left to the garbage collector is
+            # closed later in another context, which pydantic-ai reports as an error.
+            async with contextlib.aclosing(pieces):
+                async for piece in pieces:
+                    if is_stopped.is_set():
+                        break
+                    waiting.put(piece)
         except BaseException as error:
             waiting.put(error)
             if isinstance(error, asyncio.CancelledError):

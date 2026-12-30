@@ -560,6 +560,35 @@ class TestTextModel:
         assert next(iter(stream)) == 'a '
         stream.close()  # type: ignore[attr-defined]
 
+    def test_breaking_out_of_a_stream_closes_the_stream_of_the_model(self, monkeypatch):
+        is_reading, is_waiting = threading.Event(), threading.Event()
+        is_stopped, is_closed = threading.Event(), threading.Event()
+
+        async def pieces():
+            try:
+                yield 'a '
+                while not is_reading.is_set():
+                    await asyncio.sleep(0.001)
+                # Holds the loop, so the next piece arrives after the caller has stopped and
+                # before the loop hears that the request was cancelled.
+                is_waiting.set()
+                assert is_stopped.wait(10)
+                yield 'b '
+            finally:
+                is_closed.set()
+
+        writer = TextModel(scripted_model('unused').model)
+        # Kept here, so the garbage collector cannot be what closes it.
+        source = pieces()
+        monkeypatch.setattr(writer, 'stream_async', lambda *_: source)
+        stream = writer.stream('Begin.')
+        assert next(iter(stream)) == 'a '
+        is_reading.set()
+        assert is_waiting.wait(10)
+        stream.close()  # type: ignore[attr-defined]
+        is_stopped.set()
+        assert is_closed.wait(2)
+
     def test_stream_into_shows_the_text_in_a_placement(self):
         writer = TextModel(scripted_model('Thunder rolls.').model)
         with xnano.new(width=20, height=1) as canvas:
