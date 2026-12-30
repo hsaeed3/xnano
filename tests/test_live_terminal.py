@@ -1205,7 +1205,10 @@ with xnano.open() as terminal:
         )
         time.sleep(1.5)  # nobody reads, so the terminal fills up
         assert screen.finish() == 0
-        written = [int(number) for number in re.findall(rb'line (\d{5})', screen.raw)]
+        # The emulator answers the program's questions only when it reads. An answer that
+        # arrives after the program has left is echoed by the terminal, inside a line.
+        output = re.sub(rb'\^\[\[\?[\d;]*c', b'', screen.raw)
+        written = [int(number) for number in re.findall(rb'line (\d{5})', output)]
         assert written == list(range(5000))
 
 
