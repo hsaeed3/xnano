@@ -46,7 +46,7 @@ pyo3 = { version = "0.29.0", features = [
 quantette = { version = "0.6", default-features = false, features = ["std"] }
 ratatui-core = { version = "0.1", features = ["underline-color"] }
 # sixel / kitty / iterm2 protocols plus the terminal font-size query.
-ratatui-image = { version = "11.1", default-features = false }
+ratatui-image = { version = "12.0", default-features = false }
 # the cell grid (XCG1) and cell animation (XCA1) formats shared with xnano-core.
 xnano-terminal-cells = { workspace = true }
 
