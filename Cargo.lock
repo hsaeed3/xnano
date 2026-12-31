@@ -3703,7 +3703,7 @@ dependencies = [
 
 [[package]]
 name = "xnano-terminal-image"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "fast_image_resize",
  "image",
@@ -3730,7 +3730,7 @@ dependencies = [
 
 [[package]]
 name = "xnano-terminal-runtime"
-version = "2.4.0"
+version = "2.4.1"
 dependencies = [
  "codspeed-criterion-compat",
  "crossterm",
@@ -3752,7 +3752,7 @@ dependencies = [
 
 [[package]]
 name = "xnano-terminal-state"
-version = "2.4.0"
+version = "2.4.1"
 dependencies = [
  "indexmap",
  "regex",
