@@ -64,7 +64,7 @@ classifiers = [
 # [pyproject.toml](https://github.com/pydantic/monty/blob/main/packages/pydantic-monty/pyproject.toml),
 #
 # [! AUTO-VERSIONING - DO NOT EDIT THIS BY HAND]
-version = '2.4.0'
+version = '2.4.1'
 dependencies = [
     "xnano-core>=2.3.0",
 ]
@@ -74,7 +74,7 @@ audio = [
     "xnano-audio>=0.4.2,<0.5",
 ]
 image = [
-    "xnano-image>=0.2.0,<0.3",
+    "xnano-image>=0.2.1,<0.3",
 ]
 # [! END AUTO-VERSIONING]
 # extras that are not `xnano-*` packages stay below the generated block, which rewrites only
